@@ -2,23 +2,26 @@ import { db, dbRetrySafe } from "@/db";
 import { liveLocations, trips, users } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { desc, eq, sql } from "drizzle-orm";
+
 export const dynamic = "force-dynamic";
+
 /**
- *   .
+ * موقعیت زنده نمایندگان.
  *
- * POST →       (    )
- * GET  →       
+ * POST → نماینده موقعیت خود را ارسال می‌کند (حتی وقتی سفر فعال نیست)
+ * GET  → مدیر آخرین موقعیت همه نمایندگان را می‌بیند
  */
 export async function POST(req: Request) {
   const user = await getSessionUser();
-  if (!user) return Response.json({ error: " " }, { status: 401 });
+  if (!user) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const b = await req.json().catch(() => ({}));
+
   const lat = Number(b.lat);
   const lng = Number(b.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return Response.json({ error: " " }, { status: 400 });
-
+    return Response.json({ error: "مختصات نامعتبر" }, { status: 400 });
   }
+
   const values = {
     userId: user.id,
     repName: user.fullName,
@@ -34,6 +37,7 @@ export async function POST(req: Request) {
     recordedAt: b.recordedAt ? new Date(String(b.recordedAt)) : new Date(),
     updatedAt: new Date(),
   };
+
   await dbRetrySafe(
     () =>
       db
@@ -43,12 +47,15 @@ export async function POST(req: Request) {
     undefined,
     "live:upsert",
   );
+
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
+
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return Response.json({ error: " " }, { status: 401 });
+  if (!user) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const isManager = user.role === "admin" || user.role === "supervisor";
+
   const rows = await dbRetrySafe(
     () =>
       db
@@ -70,8 +77,10 @@ export async function GET() {
     [],
     "live:list",
   );
+
   const scoped = isManager ? rows : rows.filter((r) => r.userId === user.id);
-  //     
+
+  // وضعیت سفر فعال هر نماینده
   const active = await dbRetrySafe(
     () =>
       db
@@ -81,6 +90,7 @@ export async function GET() {
     [],
     "live:trips",
   );
+
   const allUsers = isManager
     ? await dbRetrySafe(
         () => db.select({ id: users.id, fullName: users.fullName, role: users.role, active: users.active }).from(users),
@@ -88,23 +98,25 @@ export async function GET() {
         "live:users",
       )
     : [];
+
   const now = Date.now();
   const enriched = scoped.map((r) => {
     const ageMs = now - new Date(r.updatedAt).getTime();
     return {
       ...r,
       ageMs,
-
-      /** :        */
+      /** آنلاین: کمتر از ۳ دقیقه پیش گزارش داده */
       live: ageMs < 3 * 60 * 1000,
       stale: ageMs >= 3 * 60 * 1000 && ageMs < 60 * 60 * 1000,
       activeTrip: active.find((t) => t.userId === r.userId) ?? null,
     };
   });
-  //     
+
+  // نمایندگانی که هیچ موقعیتی نفرستاده‌اند
   const missing = allUsers
     .filter((u) => u.role === "rep" && u.active && !scoped.some((r) => r.userId === u.id))
     .map((u) => ({ userId: u.id, repName: u.fullName }));
+
   void sql;
   return Response.json({ rows: enriched, missing }, { headers: { "Cache-Control": "no-store" } });
 }

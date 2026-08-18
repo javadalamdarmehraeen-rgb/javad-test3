@@ -1,31 +1,36 @@
 /**
  * ============================================================
- *       — React Native
+ *  ماژول احراز هویت با سیم‌کارت — React Native
  * ------------------------------------------------------------
- *     :
- *   «»       
- *  (    )  MSISDN    .
- *   iOS    API    .
+ *  ⚠️ واقعیت فنی مهم:
+ *  خواندن «شماره» سیم‌کارت روی اندروید تضمینی نیست، چون اپراتورها
+ *  (به‌ویژه همراه اول و ایرانسل) فیلد MSISDN را روی سیم‌کارت نمی‌نویسند.
+ *  در iOS هم اپل هیچ API برای این کار ندارد.
  *
- *       :
- *   )      (   )
- *   )  «  » (ICCID/IMSI/)   
- *           
- *   )     →        
- *      (       )
+ *  بنابراین این ماژول سه لایه دارد:
+ *   ۱) تلاش برای خواندن مستقیم شماره (اگر اپراتور نوشته باشد)
+ *   ۲) خواندن «اثر انگشت سیم‌کارت» (ICCID/IMSI/اپراتور) که پایدار است
+ *      و تغییر سیم‌کارت را تشخیص می‌دهد
+ *   ۳) در صورت نبود شماره → ورود با کد پیامکی که خودکار خوانده می‌شود
+ *      (روشی که واتساپ و تلگرام هم استفاده می‌کنند)
  * ============================================================
  */
+
 import { NativeModules, PermissionsAndroid, Platform } from "react-native";
 import DeviceInfo from "react-native-device-info";
 import * as Keychain from "react-native-keychain";
 import { HmacSHA256, enc } from "crypto-js";
-//   
+
+// آدرس سرور شما
 export const API_BASE = "https://namayandeelmi-javad.onrender.com";
-/**    MOBILE_APP_SECRET     */
+
+/** باید دقیقاً با MOBILE_APP_SECRET روی سرور یکسان باشد */
 const APP_SECRET = "REPLACE_WITH_MOBILE_APP_SECRET";
+
 const DEVICE_ID_KEY = "sek_device_id";
+
 /* ------------------------------------------------------------------ */
-/*                                                               */
+/*  مجوزها                                                             */
 /* ------------------------------------------------------------------ */
 
 export async function requestSimPermissions(): Promise<boolean> {
@@ -33,7 +38,7 @@ export async function requestSimPermissions(): Promise<boolean> {
   try {
     const perms = [
       PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
-      //   +     
+      // در اندروید ۱۱+ برای خواندن شماره لازم است
       "android.permission.READ_PHONE_NUMBERS" as never,
     ];
     const result = await PermissionsAndroid.requestMultiple(perms);
@@ -42,19 +47,22 @@ export async function requestSimPermissions(): Promise<boolean> {
     return false;
   }
 }
+
 /* ------------------------------------------------------------------ */
-/*                                                 */
+/*  خواندن اطلاعات سیم‌کارت                                             */
 /* ------------------------------------------------------------------ */
+
 export type SimInfo = {
-  /**  —     (  ) */
+  /** شماره — ممکن است خالی باشد (اکثر اپراتورهای ایرانی) */
   phoneNumber: string;
-  /**        */
+  /** شناسه پایدار سیم‌کارت برای تشخیص تعویض سیم */
   fingerprint: string;
   carrier: string;
   simCount: number;
   hasSim: boolean;
   source: "line1" | "subscription" | "fallback" | "none";
 };
+
 function normalizePhone(raw?: string | null): string {
   if (!raw) return "";
   let d = String(raw).replace(/\D/g, "");
@@ -63,7 +71,8 @@ function normalizePhone(raw?: string | null): string {
   else if (d.length === 10 && d.startsWith("9")) d = "0" + d;
   return /^0\d{10}$/.test(d) ? d : "";
 }
-/**        */
+
+/** خواندن اطلاعات سیم‌کارت از ماژول‌های در دسترس */
 export async function readSimInfo(): Promise<SimInfo> {
   const empty: SimInfo = {
     phoneNumber: "",
@@ -73,18 +82,22 @@ export async function readSimInfo(): Promise<SimInfo> {
     hasSim: false,
     source: "none",
   };
+
   if (Platform.OS !== "android") {
-    // iOS:          
+    // iOS: خواندن شماره ممکن نیست؛ فقط نام اپراتور در دسترس است
     const carrier = await DeviceInfo.getCarrier().catch(() => "");
     return { ...empty, carrier, hasSim: !!carrier, fingerprint: carrier ? `ios:${carrier}` : "" };
   }
+
   await requestSimPermissions();
+
   let phoneNumber = "";
   let fingerprint = "";
   let carrier = "";
   let simCount = 0;
   let source: SimInfo["source"] = "none";
-  //  react-native-sim-data (  ) —  
+
+  // ❶ react-native-sim-data (اگر نصب باشد) — کامل‌ترین اطلاعات
   try {
     const SimData = NativeModules.RNSimData ?? require("react-native-sim-data").default;
     const info = await Promise.resolve(SimData?.getSimInfo?.());
@@ -101,10 +114,10 @@ export async function readSimInfo(): Promise<SimInfo> {
       if (phoneNumber) source = "subscription";
     }
   } catch {
-    /*       */
+    /* ماژول نصب نیست یا مجوز ندارد */
   }
 
-  //  react-native-device-info  
+  // ❷ react-native-device-info به‌عنوان پشتیبان
   if (!carrier) carrier = await DeviceInfo.getCarrier().catch(() => "");
   if (!phoneNumber) {
     const p = await DeviceInfo.getPhoneNumber?.().catch(() => "");
@@ -118,6 +131,7 @@ export async function readSimInfo(): Promise<SimInfo> {
     fingerprint = `${carrier}:${await DeviceInfo.getUniqueId().catch(() => "")}`;
     source = source === "none" ? "fallback" : source;
   }
+
   return {
     phoneNumber,
     fingerprint,
@@ -127,9 +141,11 @@ export async function readSimInfo(): Promise<SimInfo> {
     source,
   };
 }
+
 /* ------------------------------------------------------------------ */
-/*     ( Keychain   )                  */
+/*  شناسه پایدار دستگاه (در Keychain امن ذخیره می‌شود)                  */
 /* ------------------------------------------------------------------ */
+
 export async function getDeviceId(): Promise<string> {
   try {
     const saved = await Keychain.getGenericPassword({ service: DEVICE_ID_KEY });
@@ -137,8 +153,7 @@ export async function getDeviceId(): Promise<string> {
   } catch {
     /* ignore */
   }
-  const fresh = (await DeviceInfo.getUniqueId().catch(() => "")) || `${Date.now().toString(36)}${Math.random().toString(
-36).slice(2)}`;
+  const fresh = (await DeviceInfo.getUniqueId().catch(() => "")) || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const id = String(fresh).replace(/[^a-zA-Z0-9]/g, "").slice(0, 60);
   try {
     await Keychain.setGenericPassword(DEVICE_ID_KEY, id, { service: DEVICE_ID_KEY });
@@ -147,21 +162,26 @@ export async function getDeviceId(): Promise<string> {
   }
   return id;
 }
+
 export async function getDeviceInfoLabel(): Promise<string> {
   const brand = await DeviceInfo.getBrand().catch(() => "");
   const model = await DeviceInfo.getModel().catch(() => "");
   const os = `${Platform.OS} ${await DeviceInfo.getSystemVersion().catch(() => "")}`;
   return `${brand} ${model} — ${os}`.trim().slice(0, 200);
 }
+
 /* ------------------------------------------------------------------ */
-/*                                                         */
+/*  امضای درخواست                                                      */
 /* ------------------------------------------------------------------ */
+
 function base64url(input: string) {
   return input.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+
 function sign(canonical: string) {
   return base64url(HmacSHA256(canonical, APP_SECRET).toString(enc.Base64));
 }
+
 async function fetchJson(path: string, body: unknown, timeoutMs = 20000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -178,34 +198,39 @@ async function fetchJson(path: string, body: unknown, timeoutMs = 20000) {
     clearTimeout(timer);
   }
 }
-/* ------------------------------------------------------------------ */
-/*                                                   */
 
 /* ------------------------------------------------------------------ */
+/*  ورود با شماره سیم‌کارت                                              */
+/* ------------------------------------------------------------------ */
+
 export type LoginResult =
   | { status: "success"; token: string; user: Record<string, unknown> }
   | { status: "need-otp"; message: string; masked?: string }
   | { status: "error"; message: string; code?: string };
+
 export async function loginWithSim(): Promise<LoginResult> {
   const sim = await readSimInfo();
   const deviceId = await getDeviceId();
   const deviceInfo = await getDeviceInfoLabel();
+
   if (!sim.hasSim) {
-    return { status: "error", message: "     .     .", code: "NO_SIM" }
-;
+    return { status: "error", message: "سیم‌کارتی در این گوشی شناسایی نشد. لطفاً سیم‌کارت را بررسی کنید.", code: "NO_SIM" };
   }
-  //   nonce  ( Replay Attack)
+
+  // ❶ دریافت nonce یکبارمصرف (ضد Replay Attack)
   const nonceRes = await fetchJson("/api/mobile/nonce", { deviceId }).catch(() => null);
   if (!nonceRes?.ok) {
-    return { status: "error", message: "    .     ." };
+    return { status: "error", message: "ارتباط با سرور برقرار نیست. اتصال اینترنت را بررسی کنید." };
   }
   const nonce = String(nonceRes.data.nonce);
-  //           
+  // از ساعت سرور استفاده می‌کنیم تا اختلاف ساعت گوشی مشکل‌ساز نشود
   const timestamp = Number(nonceRes.data.serverTime ?? Date.now());
-  //   
+
+  // ❷ امضای درخواست
   const canonical = [nonce, String(timestamp), deviceId, sim.phoneNumber, sim.fingerprint].join("|");
   const signature = sign(canonical);
-  //    
+
+  // ❸ ارسال به سرور
   const res = await fetchJson("/api/mobile/login-with-phone", {
     deviceId,
     deviceInfo,
@@ -217,24 +242,31 @@ export async function loginWithSim(): Promise<LoginResult> {
     simCarrier: sim.carrier,
     simCount: sim.simCount,
   }).catch(() => null);
-  if (!res) return { status: "error", message: "    ." };
+
+  if (!res) return { status: "error", message: "ارتباط با سرور برقرار نیست." };
+
   if (res.ok && res.data.token) {
     await Keychain.setGenericPassword("token", String(res.data.token), { service: "sek_token" });
     return { status: "success", token: String(res.data.token), user: res.data.user };
   }
+
   if (res.data.needOtp) {
     return { status: "need-otp", message: String(res.data.error ?? ""), masked: res.data.masked };
   }
-  return { status: "error", message: String(res.data.error ?? "  "), code: res.data.code };
+
+  return { status: "error", message: String(res.data.error ?? "ورود ناموفق بود"), code: res.data.code };
 }
+
 /* ------------------------------------------------------------------ */
-/*      (    )                 */
+/*  ورود با کد پیامکی (وقتی شماره سیم‌کارت خوانده نشود)                 */
 /* ------------------------------------------------------------------ */
+
 export async function requestOtp(username: string, password: string) {
   const deviceId = await getDeviceId();
   const res = await fetchJson("/api/auth/otp", { action: "request", username, password, deviceId });
   return { ok: res.ok, message: String(res.data.message ?? res.data.error ?? ""), masked: res.data.masked };
 }
+
 export async function verifyOtp(username: string, password: string, code: string) {
   const deviceId = await getDeviceId();
   const deviceInfo = await getDeviceInfoLabel();
@@ -250,7 +282,7 @@ export async function verifyOtp(username: string, password: string, code: string
     await Keychain.setGenericPassword("token", String(res.data.token), { service: "sek_token" });
     return { ok: true, token: String(res.data.token), user: res.data.user };
   }
-  return { ok: false, message: String(res.data.error ?? "  ") };
+  return { ok: false, message: String(res.data.error ?? "کد نامعتبر است") };
 }
 
 export async function getSavedToken(): Promise<string | null> {

@@ -1,9 +1,8 @@
 {
   "id": "/?source=pwa",
-  "name": "   —   ",
-  "short_name": " ",
-  "description": "                
-      .",
+  "name": "ثبت اطلاعات کل — سامانه نمایندگان علمی",
+  "short_name": "ثبت اطلاعات",
+  "description": "سامانه ثبت اطلاعات داروخانه، پزشک، سفارشات و تردد نمایندگان علمی؛ با پشتیبانی کامل آفلاین، ثبت لوکیشن دقیق، مسیریابی، گزارش‌های نموداری و خروجی اکسل.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
@@ -72,7 +71,6 @@
       "src": "/icons/icon-384.png",
       "sizes": "384x384",
       "type": "image/png",
-
       "purpose": "any"
     },
     {
@@ -106,27 +104,27 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "       "
+      "label": "داشبورد مدیریت با نمودارهای عملکرد و فعالیت لحظه‌ای"
     },
     {
       "src": "/screenshots/brand-1280x720.png",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "     "
+      "label": "سامانه ثبت اطلاعات کل نمایندگان علمی"
     },
     {
       "src": "/screenshots/mobile-720x1280.png",
       "sizes": "720x1280",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "    "
+      "label": "پنل نماینده علمی روی موبایل"
     }
   ],
   "shortcuts": [
     {
-      "name": "  ",
-      "short_name": "",
+      "name": "ثبت اطلاعات داروخانه",
+      "short_name": "داروخانه",
       "url": "/panel/pharmacies",
       "icons": [
         {
@@ -137,8 +135,8 @@
       ]
     },
     {
-      "name": "  ",
-      "short_name": "",
+      "name": "ثبت اطلاعات پزشک",
+      "short_name": "پزشک",
       "url": "/panel/doctors",
       "icons": [
         {
@@ -149,8 +147,8 @@
       ]
     },
     {
-      "name": " ",
-      "short_name": "",
+      "name": "ثبت سفارشات",
+      "short_name": "سفارش",
       "url": "/panel/orders",
       "icons": [
         {
@@ -158,12 +156,11 @@
           "sizes": "192x192",
           "type": "image/png"
         }
-
       ]
     },
     {
-      "name": "  ",
-      "short_name": "",
+      "name": "تردد و ویزیت",
+      "short_name": "تردد",
       "url": "/panel/trip",
       "icons": [
         {

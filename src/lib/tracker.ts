@@ -1,17 +1,19 @@
 "use client";
+
 /**
  * ============================================================
- *     (Offline-First GPS Tracker)
+ *  ردیاب مسیر مقاوم (Offline-First GPS Tracker)
  * ------------------------------------------------------------
- *  :
- *   •     IndexedDB   
- *   •           
- *   •           
- *   •   GPS       
- *              
- *   •          «»  
+ *  اصول:
+ *   • همه نقاط ابتدا در IndexedDB محلی ذخیره می‌شوند
+ *   • ارسال به سرور در پس‌زمینه و با تلاش مجدد انجام می‌شود
+ *   • قطعی اینترنت هیچ نقطه‌ای را از بین نمی‌برد و هشدار نمی‌دهد
+ *   • خاموش شدن GPS، ردیابی را متوقف نمی‌کند؛ آخرین موقعیت معتبر
+ *     نگه داشته می‌شود و با روشن شدن دوباره ادامه می‌یابد
+ *   • توقف بیش از ۲ دقیقه در یک نقطه به‌عنوان «توقف» ثبت می‌شود
  * ============================================================
  */
+
 export type TrackPoint = {
   lat: number;
   lng: number;
@@ -24,11 +26,14 @@ export type TrackPoint = {
   gpsOn?: boolean;
   recordedAt: string;
 };
+
 const DB_NAME = "sek-track";
 const STORE = "points";
-const MIN_DISTANCE_M = 12; //       ( GPS)
-const STOP_THRESHOLD_MS = 2 * 60 * 1000; //     
+const MIN_DISTANCE_M = 12; // کمتر از این جابه‌جایی ثبت نمی‌شود (نویز GPS)
+const STOP_THRESHOLD_MS = 2 * 60 * 1000; // توقف بیش از ۲ دقیقه
+
 /* ------------------------------ IndexedDB ------------------------------ */
+
 function idb(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 1);
@@ -51,9 +56,10 @@ export async function bufferPoint(tripId: number, p: TrackPoint) {
       tx.onerror = () => res();
     });
   } catch {
-    /*     —         */
+    /* حافظه در دسترس نیست — نقطه از دست می‌رود ولی برنامه متوقف نمی‌شود */
   }
 }
+
 export async function bufferedPoints(): Promise<(TrackPoint & { id: number; tripId: number })[]> {
   try {
     const d = await idb();
@@ -67,6 +73,7 @@ export async function bufferedPoints(): Promise<(TrackPoint & { id: number; trip
     return [];
   }
 }
+
 async function removePoints(ids: number[]) {
   if (!ids.length) return;
   try {
@@ -78,10 +85,13 @@ async function removePoints(ids: number[]) {
     /* ignore */
   }
 }
+
 export async function bufferedCount() {
   return (await bufferedPoints()).length;
 }
-/* ------------------------------  ------------------------------ */
+
+/* ------------------------------ محاسبات ------------------------------ */
+
 export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371000;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
@@ -91,30 +101,35 @@ export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng
     Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(s));
 }
+
 export function formatDistance(m: number) {
-  return m >= 1000 ? `${(m / 1000).toFixed(1)} ` : `${Math.round(m)} `;
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} کیلومتر` : `${Math.round(m)} متر`;
 }
+
 export function formatDuration(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  if (h > 0) return `${h}   ${m} `;
-  if (m > 0) return `${m} `;
-  return `${Math.round(sec)} `;
+  if (h > 0) return `${h} ساعت و ${m} دقیقه`;
+  if (m > 0) return `${m} دقیقه`;
+  return `${Math.round(sec)} ثانیه`;
 }
-/* ------------------------------  ------------------------------ */
-/**     .      . */
+
+/* ------------------------------ همگام‌سازی ------------------------------ */
+
+/** ارسال نقاط ذخیره‌شده به سرور. در صورت قطعی، نقاط دست‌نخورده می‌مانند. */
 export async function flushPoints(): Promise<{ sent: number; pending: number }> {
   const all = await bufferedPoints();
   if (all.length === 0) return { sent: 0, pending: 0 };
+
   const byTrip = new Map<number, typeof all>();
   for (const p of all) {
     if (!byTrip.has(p.tripId)) byTrip.set(p.tripId, []);
     byTrip.get(p.tripId)!.push(p);
   }
+
   let sent = 0;
   for (const [tripId, points] of byTrip) {
     const chunk = points.slice(0, 200);
-
     try {
       const res = await fetch("/api/trips/points", {
         method: "POST",
@@ -133,12 +148,13 @@ export async function flushPoints(): Promise<{ sent: number; pending: number }> 
         sent += chunk.length;
       }
     } catch {
-      break; //  —    
+      break; // آفلاین — بقیه بماند برای بعد
     }
   }
   return { sent, pending: (await bufferedPoints()).length };
 }
-/**    (  ) —     */
+
+/** ارسال موقعیت زنده (مستقل از سفر) — خطا نادیده گرفته می‌شود */
 export async function pushLive(p: {
   lat: number;
   lng: number;
@@ -155,10 +171,12 @@ export async function pushLive(p: {
       body: JSON.stringify({ ...p, recordedAt: new Date().toISOString() }),
     });
   } catch {
-    /*  —    */
+    /* آفلاین — بی‌صدا رد می‌شود */
   }
 }
-/* ------------------------------  ------------------------------ */
+
+/* ------------------------------ ردیاب ------------------------------ */
+
 export type TrackerState = {
   lastPoint: TrackPoint | null;
   distanceM: number;
@@ -167,18 +185,21 @@ export type TrackerState = {
   pending: number;
   points: TrackPoint[];
 };
+
 export type TrackerOptions = {
   tripId: number;
   onUpdate: (s: TrackerState) => void;
 };
+
 /**
- *  .  `start()`    `stop()`  .
- *  GPS      .
+ * ردیاب مسیر. با `start()` شروع و با `stop()` پایان می‌یابد.
+ * قطع GPS یا اینترنت باعث توقف ردیابی نمی‌شود.
  */
 export function createTracker({ tripId, onUpdate }: TrackerOptions) {
   let watchId: number | null = null;
   let flushTimer: ReturnType<typeof setInterval> | null = null;
   let liveTimer: ReturnType<typeof setInterval> | null = null;
+
   const state: TrackerState = {
     lastPoint: null,
     distanceM: 0,
@@ -187,11 +208,13 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
     pending: 0,
     points: [],
   };
+
   let lastMoveAt = Date.now();
   let lastSavedAt = 0;
-  const emit = () => onUpdate({ ...state, points: [...state.points] });
-  const record = async (p: TrackPoint) => {
 
+  const emit = () => onUpdate({ ...state, points: [...state.points] });
+
+  const record = async (p: TrackPoint) => {
     state.points.push(p);
     if (state.points.length > 2000) state.points.shift();
     state.lastPoint = p;
@@ -199,11 +222,13 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
     state.pending = await bufferedCount();
     emit();
   };
+
   const onPosition = async (pos: GeolocationPosition) => {
     state.gpsOn = true;
     const now = Date.now();
     const cur = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    //  
+
+    // نقطه اول
     if (!state.lastPoint) {
       lastMoveAt = now;
       lastSavedAt = now;
@@ -213,14 +238,16 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
         speed: pos.coords.speed,
         heading: pos.coords.heading,
         kind: "start",
-        note: " ",
+        note: "شروع ویزیت",
         gpsOn: true,
         recordedAt: new Date().toISOString(),
       });
       return;
     }
+
     const dist = haversine(state.lastPoint, cur);
-    //     
+
+    // توقف طولانی در یک نقطه
     if (dist < MIN_DISTANCE_M) {
       const stopped = now - lastMoveAt;
       if (stopped >= STOP_THRESHOLD_MS && now - lastSavedAt >= STOP_THRESHOLD_MS) {
@@ -230,7 +257,7 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
           ...cur,
           accuracy: pos.coords.accuracy,
           kind: "pause",
-          note: ` ${formatDuration(stopped / 1000)}`,
+          note: `توقف ${formatDuration(stopped / 1000)}`,
           stopSeconds: Math.round(stopped / 1000),
           gpsOn: true,
           recordedAt: new Date().toISOString(),
@@ -239,7 +266,8 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
       }
       return;
     }
-    //  
+
+    // حرکت واقعی
     state.distanceM += dist;
     lastMoveAt = now;
     lastSavedAt = now;
@@ -253,27 +281,31 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
       recordedAt: new Date().toISOString(),
     });
   };
+
   const onError = () => {
-    // GPS     —   
+    // GPS خاموش یا بدون سیگنال — ردیابی ادامه دارد
     state.gpsOn = false;
     emit();
   };
+
   const start = () => {
     if (!("geolocation" in navigator)) return false;
     if (watchId !== null) return true;
+
     watchId = navigator.geolocation.watchPosition(onPosition, onError, {
       enableHighAccuracy: true,
       maximumAge: 15000,
       timeout: 30000,
     });
-    //     ()
-    flushTimer = setInterval(async () => {
 
+    // ارسال دوره‌ای نقاط ذخیره‌شده (بی‌صدا)
+    flushTimer = setInterval(async () => {
       const r = await flushPoints();
       state.pending = r.pending;
       emit();
     }, 20000);
-    //      GPS  
+
+    // ارسال موقعیت زنده حتی وقتی GPS خطا می‌دهد
     liveTimer = setInterval(() => {
       if (state.lastPoint) {
         void pushLive({
@@ -286,9 +318,11 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
         });
       }
     }, 30000);
+
     return true;
   };
-  const stop = async (note = " ") => {
+
+  const stop = async (note = "پایان ویزیت") => {
     if (watchId !== null) {
       navigator.geolocation.clearWatch(watchId);
       watchId = null;
@@ -300,10 +334,12 @@ export function createTracker({ tripId, onUpdate }: TrackerOptions) {
     }
     await flushPoints();
   };
+
   const markPause = async (note: string) => {
     if (!state.lastPoint) return;
     await record({ ...state.lastPoint, kind: "pause", note, recordedAt: new Date().toISOString() });
     await flushPoints();
   };
+
   return { start, stop, markPause, state, flush: flushPoints };
 }

@@ -1,22 +1,26 @@
 // Lightweight Jalali (Shamsi) date utilities - no external dependency.
+
 export const JALALI_MONTHS = [
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
 ];
-export const WEEK_DAYS = ["", "", "", "", "", "", ""];
+
+export const WEEK_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+
 function div(a: number, b: number) {
   return Math.floor(a / b);
 }
+
 export function gregorianToJalali(gy: number, gm: number, gd: number): [number, number, number] {
   const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
   const gy2 = gm > 2 ? gy + 1 : gy;
@@ -40,6 +44,7 @@ export function gregorianToJalali(gy: number, gm: number, gd: number): [number, 
   const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
   return [jy, jm, jd];
 }
+
 export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, number, number] {
   jy += 1595;
   let days =
@@ -67,7 +72,6 @@ export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, 
     31,
     30,
     31,
-
     31,
     30,
     31,
@@ -78,21 +82,26 @@ export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, 
   for (gm = 0; gm < 13 && gd > sal_a[gm]; gm++) gd -= sal_a[gm];
   return [gy, gm, gd];
 }
+
 export function isJalaliLeap(jy: number) {
   const r = jy % 33;
   return [1, 5, 9, 13, 17, 22, 26, 30].includes(r);
 }
+
 export function jalaliMonthLength(jy: number, jm: number) {
   if (jm <= 6) return 31;
   if (jm <= 11) return 30;
   return isJalaliLeap(jy) ? 30 : 29;
 }
+
 export function pad2(n: number) {
   return n < 10 ? `0${n}` : String(n);
 }
+
 export function formatJalali(jy: number, jm: number, jd: number) {
   return `${jy}/${pad2(jm)}/${pad2(jd)}`;
 }
+
 /** Today's date in Tehran timezone as `YYYY/MM/DD` shamsi string. */
 export function todayJalali(): string {
   const now = new Date();
@@ -106,14 +115,17 @@ export function todayJalali(): string {
   const [jy, jm, jd] = gregorianToJalali(gy, gm, gd);
   return formatJalali(jy, jm, jd);
 }
+
 export function toEnglishDigits(input: string) {
   return input
     .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660));
 }
+
 export function toPersianDigits(input: string | number) {
   return String(input).replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)));
 }
+
 /** Auto-mask typed digits into `YYYY/MM/DD`. */
 export function maskJalaliInput(raw: string) {
   const digits = toEnglishDigits(raw).replace(/\D/g, "").slice(0, 8);
@@ -121,6 +133,7 @@ export function maskJalaliInput(raw: string) {
   if (digits.length <= 6) return `${digits.slice(0, 4)}/${digits.slice(4)}`;
   return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6)}`;
 }
+
 export function parseJalali(value: string): [number, number, number] | null {
   const m = toEnglishDigits(value).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
   if (!m) return null;
@@ -131,17 +144,19 @@ export function parseJalali(value: string): [number, number, number] | null {
   if (jd < 1 || jd > jalaliMonthLength(jy, jm)) return null;
   return [jy, jm, jd];
 }
+
 export function isValidJalali(value: string) {
   return parseJalali(value) !== null;
 }
-/** Jalali weekday index (0 = ) for a jalali date */
+
+/** Jalali weekday index (0 = شنبه) for a jalali date */
 export function jalaliWeekDay(jy: number, jm: number, jd: number) {
   const [gy, gm, gd] = jalaliToGregorian(jy, jm, jd);
   const day = new Date(Date.UTC(gy, gm - 1, gd)).getUTCDay(); // 0=Sunday
   return (day + 1) % 7;
 }
-export function tehranTime(date: Date | string | number) {
 
+export function tehranTime(date: Date | string | number) {
   const d = new Date(date);
   return new Intl.DateTimeFormat("fa-IR", {
     timeZone: "Asia/Tehran",
@@ -150,6 +165,7 @@ export function tehranTime(date: Date | string | number) {
     second: "2-digit",
   }).format(d);
 }
+
 export function tehranDateTime(date: Date | string | number) {
   const d = new Date(date);
   const parts = new Intl.DateTimeFormat("en-CA", {

@@ -1,12 +1,13 @@
 import type { NextConfig } from "next";
-/**
- *  :
- *  -  HTML  →    (no-store)      
- *  -  /_next/static →   (      build  )
- *  - sw.js →        
 
+/**
+ * راهبرد کش:
+ *  - صفحات HTML  → هرگز کش نشوند (no-store) تا مرورگر همیشه نسخه تازه بگیرد
+ *  - فایل‌های /_next/static → کش دائمی (نام‌شان هش‌دار است و با هر build عوض می‌شود)
+ *  - sw.js → همیشه تازه، وگرنه نسخه قدیمی سرویس‌ورکر گیر می‌کند
  */
 const NO_STORE = "no-cache, no-store, must-revalidate, max-age=0";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
@@ -15,11 +16,12 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["leaflet"],
   },
   productionBrowserSourceMaps: false,
+
   async headers() {
     return [
       {
-        //   HTML:     
-        // ( /_next/*        )
+        // ❶ صفحات HTML: هیچ‌گاه در کش مرورگر نمانند
+        // (مسیرهای /_next/* و فایل‌های استاتیک از این قاعده مستثنا هستند)
         source: "/:path((?!_next/).*)",
         headers: [
           { key: "Cache-Control", value: NO_STORE },
@@ -28,8 +30,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
-      // :  /_next/static     Next.js  
-      //  immutable            .
+      // نکته: برای /_next/static هدر سفارشی نمی‌گذاریم؛ خود Next.js آن را
+      // به‌صورت immutable سرو می‌کند و هدر دستی باعث هشدار و اختلال در توسعه می‌شود.
       {
         source: "/sw.js",
         headers: [
@@ -82,12 +84,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // API    
+        // API ها هرگز کش نشوند
         source: "/api/:path*",
         headers: [{ key: "Cache-Control", value: NO_STORE }],
       },
     ];
   },
-
 };
+
 export default nextConfig;

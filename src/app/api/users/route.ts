@@ -3,16 +3,19 @@ import { users } from "@/db/schema";
 import { getSessionUser, hashPassword } from "@/lib/auth";
 import { ALL_PERMISSION_KEYS } from "@/lib/defaults";
 import { asc, eq } from "drizzle-orm";
+
 export const dynamic = "force-dynamic";
+
 async function adminGuard() {
   const user = await getSessionUser();
   if (!user) return null;
   if (user.role === "admin" || user.permissions.includes("users")) return user;
   return null;
 }
+
 export async function GET() {
   const admin = await adminGuard();
-  if (!admin) return Response.json({ error: " " }, { status: 401 });
+  if (!admin) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const rows = await db
     .select({
       id: users.id,
@@ -30,24 +33,24 @@ export async function GET() {
       simMode: users.simMode,
       lastSeenAt: users.lastSeenAt,
       createdAt: users.createdAt,
-
     })
     .from(users)
     .orderBy(asc(users.id));
   return Response.json({ rows });
 }
+
 export async function POST(req: Request) {
   const admin = await adminGuard();
-  if (!admin) return Response.json({ error: " " }, { status: 401 });
+  if (!admin) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   const username = String(b.username ?? "").trim().toLowerCase();
   const password = String(b.password ?? "");
   const fullName = String(b.fullName ?? "").trim();
   if (!username || !password || !fullName) {
-    return Response.json({ error: "       " }, { status: 400 });
+    return Response.json({ error: "نام کاربری، رمز عبور و نام الزامی است" }, { status: 400 });
   }
   const dup = await db.select().from(users).where(eq(users.username, username)).limit(1);
-  if (dup.length) return Response.json({ error: "      " }, { status: 400 });
+  if (dup.length) return Response.json({ error: "این نام کاربری قبلاً ثبت شده است" }, { status: 400 });
   const [row] = await db
     .insert(users)
     .values({
@@ -65,12 +68,13 @@ export async function POST(req: Request) {
     .returning();
   return Response.json({ row: { ...row, passwordHash: undefined } });
 }
+
 export async function PATCH(req: Request) {
   const admin = await adminGuard();
-  if (!admin) return Response.json({ error: " " }, { status: 401 });
+  if (!admin) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   const id = Number(b.id);
-  if (!Number.isFinite(id)) return Response.json({ error: " " }, { status: 400 });
+  if (!Number.isFinite(id)) return Response.json({ error: "شناسه نامعتبر" }, { status: 400 });
   const patch: Record<string, unknown> = {};
   if (typeof b.fullName === "string" && b.fullName.trim()) patch.fullName = b.fullName.trim();
   if (typeof b.phone === "string") patch.phone = b.phone.trim();
@@ -81,7 +85,7 @@ export async function PATCH(req: Request) {
   if (typeof b.simMode === "string" && ["off", "phone", "device", "otp"].includes(b.simMode)) {
     patch.simMode = b.simMode;
   }
-  //    (  )
+  // آزادسازی دستگاه متصل (تعویض گوشی نماینده)
   if (b.releaseDevice === true) {
     patch.deviceId = "";
     patch.deviceInfo = "";
@@ -92,16 +96,17 @@ export async function PATCH(req: Request) {
     patch.passwordHash = hashPassword(b.password);
     patch.passwordPlain = b.password;
   }
-  if (Object.keys(patch).length === 0) return Response.json({ error: "  " }, { status: 400 });
+  if (Object.keys(patch).length === 0) return Response.json({ error: "تغییری ارسال نشد" }, { status: 400 });
   await db.update(users).set(patch).where(eq(users.id, id));
   return Response.json({ ok: true });
 }
+
 export async function DELETE(req: Request) {
   const admin = await adminGuard();
-  if (!admin) return Response.json({ error: " " }, { status: 401 });
+  if (!admin) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const id = Number(new URL(req.url).searchParams.get("id"));
-  if (!Number.isFinite(id)) return Response.json({ error: " " }, { status: 400 });
-  if (id === admin.id) return Response.json({ error: "    " }, { status: 400 });
+  if (!Number.isFinite(id)) return Response.json({ error: "شناسه نامعتبر" }, { status: 400 });
+  if (id === admin.id) return Response.json({ error: "حذف حساب جاری ممکن نیست" }, { status: 400 });
   await db.delete(users).where(eq(users.id, id));
   return Response.json({ ok: true });
 }

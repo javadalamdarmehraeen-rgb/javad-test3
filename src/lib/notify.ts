@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
+
 type NotifyInput = {
   toUserId?: number | null;
   toRole?: "admin" | "supervisor" | "rep" | "";
@@ -9,7 +10,8 @@ type NotifyInput = {
   body?: string;
   link?: string;
 };
-/**           . */
+
+/** ثبت اعلان؛ هرگز خطا پرتاب نمی‌کند تا جریان اصلی متوقف نشود. */
 export async function notify(input: NotifyInput) {
   try {
     await db.insert(notifications).values({

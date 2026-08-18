@@ -1,4 +1,4 @@
-/**      (WebAudio) —     */
+/** بوق اعلان بدون فایل صوتی (WebAudio) — سبک و بدون دانلود */
 export function playNotificationSound() {
   try {
     const Ctx =
@@ -25,6 +25,7 @@ export function playNotificationSound() {
     /* ignore */
   }
 }
+
 export function vibrate(pattern: number | number[] = [120, 60, 120]) {
   try {
     navigator.vibrate?.(pattern);

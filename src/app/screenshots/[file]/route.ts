@@ -1,7 +1,9 @@
 import { pngResponse, renderScreenshot } from "@/lib/pwa-image";
+
 export const dynamic = "force-static";
 export const revalidate = false;
-/**   —      SVG */
+
+/** پشتیبان اسکرین‌شات‌ها — ساخت در لحظه از منبع SVG */
 export async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
   const { file } = await ctx.params;
   if (!/^[\w-]+\.png$/.test(file)) return new Response("not found", { status: 404 });

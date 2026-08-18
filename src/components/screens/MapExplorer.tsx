@@ -1,4 +1,5 @@
 "use client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import nextDynamic from "next/dynamic";
 import { Alert, Badge, Button, Card, Field, Input, SectionTitle } from "@/components/ui";
@@ -8,20 +9,21 @@ import { fetchRows } from "@/lib/useLive";
 import { IRAN_CENTER, PROVINCE_GEO, TEHRAN_REGIONS, resolveArea } from "@/lib/geo";
 import { toPersianDigits } from "@/lib/jalali";
 import type { MapArea, MapPoint } from "@/components/MapBox";
+
 const MapBox = nextDynamic(() => import("@/components/MapBox"), {
   ssr: false,
   loading: () => (
     <div className="flex h-[520px] items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-400">
-         ...
+      در حال بارگذاری نقشه...
     </div>
   ),
 });
+
 type Place = {
   id: number;
   kind: "pharmacy" | "doctor" | "home";
   name: string;
   repName: string;
-
   province: string;
   city: string;
   region: string;
@@ -31,18 +33,21 @@ type Place = {
   lng: number;
   extra: string;
 };
+
 const KIND_META: Record<Place["kind"], { label: string; icon: string; color: string }> = {
-  pharmacy: { label: "", icon: "", color: "#0f766e" },
-  doctor: { label: "", icon: "", color: "#0369a1" },
-  home: { label: " ", icon: "", color: "#7c3aed" },
+  pharmacy: { label: "داروخانه", icon: "🏥", color: "#0f766e" },
+  doctor: { label: "پزشک", icon: "🩺", color: "#0369a1" },
+  home: { label: "منزل نماینده", icon: "🏠", color: "#7c3aed" },
 };
+
 /**
- *  :        
- *    /  /  /    .
+ * نقشه جامع: نمایش داروخانه‌ها، پزشکان و منازل روی نقشه ایران
+ * با فیلتر استان / شهر / منطقه / نماینده و جستجوی نام.
  */
 export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [kinds, setKinds] = useState<Record<Place["kind"], boolean>>({
     pharmacy: true,
     doctor: true,
@@ -54,7 +59,8 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
   const [rep, setRep] = useState("");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Place | null>(null);
-  /* ----------------   ---------------- */
+
+  /* ---------------- بارگذاری داده‌ها ---------------- */
   const load = useCallback(async () => {
     setLoading(true);
     const [ph, dr, hm] = await Promise.all([
@@ -62,6 +68,7 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
       fetchRows<Record<string, unknown>>("/api/records/doctors?limit=1000"),
       fetchRows<Record<string, unknown>>("/api/homes"),
     ]);
+
     const out: Place[] = [];
     const push = (kind: Place["kind"], r: Record<string, unknown>, name: string, extra = "") => {
       const lat = Number(r.lat);
@@ -82,23 +89,26 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
         extra,
       });
     };
+
     for (const r of ph) push("pharmacy", r, String(r.name ?? ""), String(r.managerName ?? ""));
     for (const r of dr) push("doctor", r, String(r.name ?? ""), String(r.specialty ?? ""));
-    for (const r of hm) push("home", r, String(r.title ?? ""), String(r.repName ?? ""));
+    for (const r of hm) push("home", r, String(r.title ?? "منزل"), String(r.repName ?? ""));
+
     setPlaces(out);
     setLoading(false);
   }, []);
+
   useEffect(() => {
     load();
   }, [load]);
-  /* ----------------   ---------------- */
+
+  /* ---------------- فهرست فیلترها ---------------- */
   const provinces = useMemo(
     () => [...new Set([...Object.keys(PROVINCE_GEO), ...places.map((p) => p.province)])].filter(Boolean).sort(),
     [places],
   );
   const cities = useMemo(
     () =>
-
       [...new Set(places.filter((p) => !province || p.province === province).map((p) => p.city))]
         .filter(Boolean)
         .sort(),
@@ -106,11 +116,12 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
   );
   const regions = useMemo(() => {
     const fromData = places.filter((p) => (!city || p.city === city)).map((p) => p.region);
-    const base = city === "" ? Object.values(TEHRAN_REGIONS).map((r) => r.name) : [];
+    const base = city === "تهران" ? Object.values(TEHRAN_REGIONS).map((r) => r.name) : [];
     return [...new Set([...base, ...fromData])].filter(Boolean).sort();
   }, [places, city]);
   const reps = useMemo(() => [...new Set(places.map((p) => p.repName))].filter(Boolean).sort(), [places]);
-  /* ----------------   ---------------- */
+
+  /* ---------------- اعمال فیلترها ---------------- */
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     return places.filter((p) => {
@@ -124,11 +135,13 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
       return true;
     });
   }, [places, kinds, province, city, region, rep, q]);
-  /**        */
+
+  /** محدوده‌ای که نقشه روی آن متمرکز می‌شود */
   const area: MapArea = useMemo(() => {
     const g = resolveArea(province, city, region);
     return { lat: g.lat, lng: g.lng, zoom: g.zoom, radiusKm: g.radiusKm, name: g.name };
   }, [province, city, region]);
+
   const mapPoints: MapPoint[] = useMemo(
     () =>
       (selected ? [selected] : filtered).map((p) => ({
@@ -139,6 +152,7 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
       })),
     [filtered, selected],
   );
+
   const counts = useMemo(
     () => ({
       pharmacy: filtered.filter((p) => p.kind === "pharmacy").length,
@@ -147,6 +161,7 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
     }),
     [filtered],
   );
+
   const reset = () => {
     setProvince("");
     setCity("");
@@ -155,37 +170,38 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
     setQ("");
     setSelected(null);
   };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle icon="">  —    </SectionTitle>
+        <SectionTitle icon="🗺️">نقشه جامع — داروخانه‌ها، پزشکان و منازل</SectionTitle>
         <div className="flex flex-wrap gap-2">
-          <Badge tone="green"> {toPersianDigits(counts.pharmacy)}</Badge>
-          <Badge tone="slate"> {toPersianDigits(counts.doctor)}</Badge>
-          <Badge tone="amber"> {toPersianDigits(counts.home)}</Badge>
+          <Badge tone="green">🏥 {toPersianDigits(counts.pharmacy)}</Badge>
+          <Badge tone="slate">🩺 {toPersianDigits(counts.doctor)}</Badge>
+          <Badge tone="amber">🏠 {toPersianDigits(counts.home)}</Badge>
           <Button variant="ghost" onClick={load}>
-             
+            🔄 بروزرسانی
           </Button>
         </div>
       </div>
+
       <Card>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="">
+          <Field label="استان">
             <Combobox
               value={province}
               onChange={(v) => {
                 setProvince(v);
                 setCity("");
                 setRegion("");
-
                 setSelected(null);
               }}
               options={provinces}
               selectOnly
-              placeholder=" "
+              placeholder="همه استان‌ها"
             />
           </Field>
-          <Field label="">
+          <Field label="شهر">
             <Combobox
               value={city}
               onChange={(v) => {
@@ -195,10 +211,10 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
               }}
               options={cities}
               selectOnly
-              placeholder={province ? "   " : "    "}
+              placeholder={province ? "همه شهرهای این استان" : "ابتدا استان را انتخاب کنید"}
             />
           </Field>
-          <Field label="">
+          <Field label="منطقه">
             <Combobox
               value={region}
               onChange={(v) => {
@@ -207,10 +223,10 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
               }}
               options={regions}
               selectOnly
-              placeholder=" "
+              placeholder="همه مناطق"
             />
           </Field>
-          <Field label={isAdmin ? "" : ""}>
+          <Field label={isAdmin ? "نماینده" : "جستجو"}>
             {isAdmin ? (
               <select
                 value={rep}
@@ -220,7 +236,7 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
                 }}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               >
-                <option value=""> </option>
+                <option value="">همه نمایندگان</option>
                 {reps.map((r) => (
                   <option key={r} value={r}>
                     {r}
@@ -228,10 +244,11 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
                 ))}
               </select>
             ) : (
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="  ..." />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 نام، آدرس..." />
             )}
           </Field>
         </div>
+
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {(Object.keys(KIND_META) as Place["kind"][]).map((k) => (
             <button
@@ -241,24 +258,24 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
                 kinds[k] ? "bg-teal-50 text-teal-700 ring-teal-300" : "bg-slate-100 text-slate-400 ring-slate-200"
               }`}
             >
-              {KIND_META[k].icon} {KIND_META[k].label} {kinds[k] ? "" : ""}
+              {KIND_META[k].icon} {KIND_META[k].label} {kinds[k] ? "✓" : ""}
             </button>
           ))}
           {isAdmin ? (
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder=" ..." className="max-w-[200px]" 
-/>
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 جستجو..." className="max-w-[200px]" />
           ) : null}
           <div className="flex-1" />
-          <Badge tone="slate">: {area.name ?? IRAN_CENTER.name}</Badge>
+          <Badge tone="slate">محدوده: {area.name ?? IRAN_CENTER.name}</Badge>
           <Button variant="ghost" onClick={reset}>
-              
+            پاک کردن فیلترها
           </Button>
         </div>
       </Card>
-      {loading ? <Alert kind="info">   ...</Alert> : null}
+
+      {loading ? <Alert kind="info">در حال بارگذاری نقاط...</Alert> : null}
       {!loading && filtered.length === 0 ? (
         <Alert kind="info">
-               .           .
+          نقطه‌ای با این فیلترها یافت نشد. توجه کنید فقط رکوردهایی که لوکیشن ثبت‌شده دارند روی نقشه می‌آیند.
         </Alert>
       ) : null}
 
@@ -289,7 +306,7 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
                 <div className="mr-auto flex items-center gap-2">
                   <NavButton lat={selected.lat} lng={selected.lng} label={selected.name} />
                   <button onClick={() => setSelected(null)} className="text-[11px] font-bold text-slate-500">
-                    
+                    بستن
                   </button>
                 </div>
               </div>
@@ -300,9 +317,10 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
             </div>
           ) : null}
         </Card>
+
         <Card className="lg:col-span-1">
           <h3 className="mb-2 text-sm font-bold text-slate-700">
-              ({toPersianDigits(filtered.length)})
+            فهرست نقاط ({toPersianDigits(filtered.length)})
           </h3>
           <div className="max-h-[520px] space-y-1 overflow-y-auto">
             {filtered.slice(0, 300).map((p) => (
@@ -324,14 +342,14 @@ export default function MapExplorer({ isAdmin = false }: { isAdmin?: boolean }) 
                 <div className="mt-0.5 flex flex-wrap gap-2 text-[10px] text-slate-500">
                   {p.city ? <span>{p.city}</span> : null}
                   {p.region ? <span>{p.region}</span> : null}
-                  {p.repName ? <span> {p.repName}</span> : null}
+                  {p.repName ? <span>👤 {p.repName}</span> : null}
                   {p.phone ? <span>{toPersianDigits(p.phone)}</span> : null}
                 </div>
               </button>
             ))}
             {filtered.length > 300 ? (
               <p className="py-2 text-center text-[11px] text-slate-400">
-                {toPersianDigits(filtered.length - 300)}   —    
+                {toPersianDigits(filtered.length - 300)} مورد دیگر — فیلتر را دقیق‌تر کنید
               </p>
             ) : null}
           </div>

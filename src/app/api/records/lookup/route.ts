@@ -4,41 +4,47 @@ import { getSessionUser } from "@/lib/auth";
 import { bonusKeyOf } from "@/lib/defaults";
 import { getProducts } from "@/lib/settings-server";
 import { desc } from "drizzle-orm";
+
 export const dynamic = "force-dynamic";
-/**    :    «» «»    */
+
+/** نرمال‌سازی نام برای مقایسه: حذف فاصله، نیم‌فاصله، «داروخانه»، «دکتر» و یکسان‌سازی حروف */
 export function normalizeName(input: string) {
   return String(input ?? "")
     .replace(/[\u200c\u200f\u200e]/g, "")
-    .replace(/[]/g, "")
-    .replace(//g, "")
-    .replace(/[]/g, "")
-    .replace(//g, "")
-    .replace(/^(||||)\s*/g, "")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[أإآا]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/^(داروخانه|دکتر|دكتر|درمانگاه|مطب)\s*/g, "")
     .replace(/\s+/g, "")
     .trim()
     .toLowerCase();
 }
+
 function normPhone(p: string) {
   return String(p ?? "").replace(/\D/g, "");
 }
+
 /**
  * GET /api/records/lookup?type=pharmacies|doctors|orders&name=...&phone=...
  *
- *  :
-
- *  )      / 
- *  )         
+ * دو کاربرد:
+ *  ۱) تشخیص تکراری بودن هنگام ثبت داروخانه/پزشک جدید
+ *  ۲) پرکردن خودکار فرم سفارش از روی سابقه همان داروخانه
  */
 export async function GET(req: Request) {
   const user = await getSessionUser();
-  if (!user) return Response.json({ error: " " }, { status: 401 });
+  if (!user) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+
   const url = new URL(req.url);
   const type = url.searchParams.get("type") ?? "pharmacies";
   const rawName = url.searchParams.get("name") ?? "";
   const phone = normPhone(url.searchParams.get("phone") ?? "");
   const key = normalizeName(rawName);
+
   if (key.length < 2 && !phone) return Response.json({ duplicates: [], suggestion: null });
-  /* --------  :  -------- */
+
+  /* -------- تشخیص تکراری: پزشک -------- */
   if (type === "doctors") {
     const rows = await dbRetrySafe(
       () => db.select().from(doctors).orderBy(desc(doctors.id)).limit(3000),
@@ -63,7 +69,8 @@ export async function GET(req: Request) {
       count: dup.length,
     });
   }
-  /* -------- :  +   -------- */
+
+  /* -------- داروخانه: تکراری + سابقه سفارش -------- */
   const phRows = await dbRetrySafe(
     () => db.select().from(pharmacies).orderBy(desc(pharmacies.id)).limit(3000),
     [],
@@ -72,6 +79,7 @@ export async function GET(req: Request) {
   const dup = phRows.filter(
     (r) => (key.length >= 2 && normalizeName(r.name) === key) || (!!phone && normPhone(r.managerPhone) === phone),
   );
+
   const duplicates = dup.slice(0, 5).map((r) => ({
     id: r.id,
     name: r.name,
@@ -91,19 +99,21 @@ export async function GET(req: Request) {
     dateShamsi: r.dateShamsi,
     mine: r.userId === user.id,
   }));
+
   if (type !== "orders") return Response.json({ duplicates, count: dup.length });
-  /* --------     -------- */
+
+  /* -------- سابقه سفارش همان داروخانه -------- */
   const orderRows = await dbRetrySafe(
     () => db.select().from(orders).orderBy(desc(orders.id)).limit(3000),
     [],
     "lookup:orders",
   );
   const history = orderRows.filter((o) => normalizeName(o.pharmacyName) === key);
+
   const products = await getProducts();
   const itemTotals: Record<string, { label: string; qty: number; bonus: number }> = {};
   for (const o of history) {
     for (const p of products) {
-
       const q = Number(o.items?.[p.key] ?? 0);
       const bn = Number(o.items?.[bonusKeyOf(p.key)] ?? 0);
       if (!q && !bn) continue;
@@ -112,9 +122,11 @@ export async function GET(req: Request) {
       itemTotals[p.key].bonus += bn;
     }
   }
+
   const last = history[0] ?? null;
   const base = duplicates[0] ?? null;
-  //         (   )
+
+  // اطلاعاتی که در فرم سفارش خودکار پر می‌شود (اولویت با آخرین سفارش)
   const suggestion =
     last || base
       ? {
@@ -130,6 +142,7 @@ export async function GET(req: Request) {
           visitor: last?.visitor ?? "",
         }
       : null;
+
   return Response.json({
     duplicates,
     count: dup.length,

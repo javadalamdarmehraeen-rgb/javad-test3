@@ -1,22 +1,25 @@
 "use client";
+
 /**
  * ============================================================
- *     (Multi-Endpoint Failover)
+ *  انتخاب خودکار سرور (Multi-Endpoint Failover)
  * ------------------------------------------------------------
- *       :
- *    • https://ndcohub.ir                      (  )
- *    • https://namayandeelmi-javad.onrender.com (  )
+ *  برنامه روی دو دامنه اجرا می‌شود:
+ *    • https://ndcohub.ir                      (هاست داخل ایران)
+ *    • https://namayandeelmi-javad.onrender.com (خارج از ایران)
  *
- *           .
- *            
- *   .       .
+ *  کلاینت هر بار سریع‌ترین سرورِ در دسترس را انتخاب می‌کند.
+ *  اگر درخواستی روی سرور فعلی شکست بخورد، خودکار روی سرور دیگر
+ *  تکرار می‌شود. بنابراین قطعی یکی، کاربر را متوقف نمی‌کند.
  * ============================================================
  */
+
 const KEY_ACTIVE = "sek_active_endpoint";
 const KEY_CHECKED = "sek_endpoint_checked_at";
 const RECHECK_MS = 5 * 60 * 1000;
 const PROBE_TIMEOUT = 6000;
-/**       (      ) */
+
+/** فهرست سرورها از متغیر محیطی عمومی (در هر دو سرور یکسان تنظیم شود) */
 export function endpointList(): string[] {
   const raw = process.env.NEXT_PUBLIC_ENDPOINTS || "";
   const list = raw
@@ -24,14 +27,16 @@ export function endpointList(): string[] {
     .map((s) => s.trim().replace(/\/$/, ""))
     .filter((s) => s.startsWith("http"));
   if (list.length) return list;
-  // :    
+  // پیش‌فرض: هر دو دامنه پروژه
   return ["https://ndcohub.ir", "https://namayandeelmi-javad.onrender.com"];
 }
-/**         —     */
+
+/** آدرسی که همین صفحه از آن باز شده — همیشه اولویت اول است */
 export function currentOrigin(): string {
   if (typeof window === "undefined") return "";
   return window.location.origin.replace(/\/$/, "");
 }
+
 export function getActiveEndpoint(): string {
   if (typeof window === "undefined") return "";
   try {
@@ -40,6 +45,7 @@ export function getActiveEndpoint(): string {
     return currentOrigin();
   }
 }
+
 export function setActiveEndpoint(url: string) {
   try {
     localStorage.setItem(KEY_ACTIVE, url.replace(/\/$/, ""));
@@ -48,8 +54,8 @@ export function setActiveEndpoint(url: string) {
     /* ignore */
   }
 }
-/**  :    →   →  */
 
+/** ترتیب امتحان: سرور فعلی صفحه → سرور ذخیره‌شده → بقیه */
 export function orderedEndpoints(): string[] {
   const origin = currentOrigin();
   const active = getActiveEndpoint();
@@ -65,6 +71,7 @@ export function orderedEndpoints(): string[] {
   }
   return out;
 }
+
 async function probe(base: string): Promise<number | null> {
   const t0 = performance.now();
   try {
@@ -82,7 +89,8 @@ async function probe(base: string): Promise<number | null> {
     return null;
   }
 }
-/**       */
+
+/** سنجش همه سرورها و انتخاب سریع‌ترین */
 export async function pickFastestEndpoint(force = false): Promise<{ url: string; ms: number | null }[]> {
   const checkedAt = Number(localStorage.getItem(KEY_CHECKED) ?? 0);
   const list = orderedEndpoints();
@@ -94,14 +102,16 @@ export async function pickFastestEndpoint(force = false): Promise<{ url: string;
   if (alive.length) setActiveEndpoint(alive[0].url);
   return results;
 }
+
 /**
- *  :      .
- *     «/api/...»  .
+ * درخواست مقاوم: ابتدا سرور فعلی، سپس سایر سرورها.
+ * فقط برای مسیرهای نسبی «/api/...» استفاده می‌شود.
  */
 export async function multiFetch(path: string, init: RequestInit = {}, original?: typeof fetch): Promise<Response> {
   const doFetch = original ?? fetch;
   const endpoints = orderedEndpoints();
   let lastErr: unknown;
+
   for (let i = 0; i < endpoints.length; i++) {
     const base = endpoints[i];
     const isSelf = base === currentOrigin();
@@ -109,11 +119,11 @@ export async function multiFetch(path: string, init: RequestInit = {}, original?
     try {
       const res = await doFetch(url, {
         ...init,
-        //     /CORS  
+        // برای دامنه دیگر باید کوکی/CORS فعال باشد
         credentials: isSelf ? (init.credentials ?? "same-origin") : "include",
         mode: isSelf ? undefined : "cors",
       });
-      //            
+      // اگر سرور در دسترس بود ولی خطای منطقی داد، همان را برگردان
       if (res.status < 500) {
         if (!isSelf) setActiveEndpoint(base);
         return res;
@@ -123,5 +133,5 @@ export async function multiFetch(path: string, init: RequestInit = {}, original?
       lastErr = err;
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error("     ");
+  throw lastErr instanceof Error ? lastErr : new Error("هیچ‌کدام از سرورها در دسترس نیستند");
 }

@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+
 const PUB = path.join(process.cwd(), "public");
-/**         */
+
+/** لوگوی پیش‌فرض در صورت نبود فایل روی دیسک */
 const FALLBACK_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="pill" x1="0" y1="1" x2="1" y2="0">
@@ -15,13 +17,14 @@ const FALLBACK_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 
   </defs>
   <g transform="translate(256 256) rotate(-45)">
     <rect x="-168" y="-84" width="336" height="168" rx="84" ry="84" fill="url(#pill)"/>
-
     <line x1="0" y1="-84" x2="0" y2="84" stroke="#ffffff" stroke-opacity=".35" stroke-width="6"/>
     <rect x="-160" y="-76" width="320" height="80" rx="40" ry="40" fill="url(#glossTop)"/>
     <circle cx="104" cy="-30" r="18" fill="#ffffff" fill-opacity=".92"/>
   </g>
 </svg>`;
+
 const cache = new Map<string, Uint8Array>();
+
 async function loadSvg(rel: string, fallback: string) {
   try {
     return await readFile(path.join(PUB, rel), "utf8");
@@ -29,6 +32,7 @@ async function loadSvg(rel: string, fallback: string) {
     return fallback;
   }
 }
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function getSharp(): Promise<any | null> {
   try {
@@ -38,6 +42,7 @@ async function getSharp(): Promise<any | null> {
     return null;
   }
 }
+
 const plate = (size: number) =>
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
@@ -45,14 +50,17 @@ const plate = (size: number) =>
         <stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs>
       <rect width="${size}" height="${size}" fill="url(#g)"/></svg>`,
   );
-/**   PNG   (    ) */
+
+/** ساخت آیکون PNG در لحظه (وقتی فایل استاتیک موجود نیست) */
 export async function renderIcon(size: number, maskable = false): Promise<Uint8Array | null> {
   const key = `${maskable ? "m" : "i"}-${size}`;
   const hit = cache.get(key);
   if (hit) return hit;
+
   const sharp = await getSharp();
   const svg = await loadSvg("logo.svg", FALLBACK_LOGO);
   if (!sharp) return null;
+
   let out: Buffer;
   if (maskable) {
     const inner = await sharp(Buffer.from(svg), { density: 500 })
@@ -70,7 +78,8 @@ export async function renderIcon(size: number, maskable = false): Promise<Uint8A
   cache.set(key, bytes);
   return bytes;
 }
-/**   PNG   */
+
+/** ساخت اسکرین‌شات PNG در لحظه */
 export async function renderScreenshot(name: string): Promise<Uint8Array | null> {
   const hit = cache.get(`s-${name}`);
   if (hit) return hit;
@@ -83,6 +92,7 @@ export async function renderScreenshot(name: string): Promise<Uint8Array | null>
   cache.set(`s-${name}`, bytes);
   return bytes;
 }
+
 export function pngResponse(bytes: Uint8Array) {
   return new Response(bytes as unknown as BodyInit, {
     headers: {
@@ -92,5 +102,4 @@ export function pngResponse(bytes: Uint8Array) {
       "Access-Control-Allow-Origin": "*",
     },
   });
-
 }

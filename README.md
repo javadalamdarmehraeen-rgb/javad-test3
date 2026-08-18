@@ -1,410 +1,527 @@
-#   
-          .
-Next.js 16 (App Router) + PostgreSQL (Drizzle ORM) + PWA (      iOS).
-##  
-|  |   |   |    |
+# ثبت اطلاعات کل
+
+سامانه ثبت اطلاعات داروخانه، پزشک، سفارشات و رصد تردد نمایندگان علمی.
+Next.js 16 (App Router) + PostgreSQL (Drizzle ORM) + PWA (قابل نصب روی ویندوز، اندروید و iOS).
+
+## دسترسی پیش‌فرض
+
+| نقش | نام کاربری | رمز عبور | شماره همراه ورود |
 | --- | --- | --- | --- |
-|  | `admin` | `admin1234` | `09120000000` |
-|   | `rep1` | `rep1234` | `09121111111` |
->    `ADMIN_PASSWORD`  `ADMIN_PHONE`       
-> (       ).      «  »    .
-##   (VS Code)
+| مدیر | `admin` | `admin1234` | `09120000000` |
+| نماینده نمونه | `rep1` | `rep1234` | `09121111111` |
+
+> با متغیرهای محیطی `ADMIN_PASSWORD` و `ADMIN_PHONE` می‌توانید مقدار اولیه مدیر را تغییر دهید
+> (فقط در اولین اجرای دیتابیس خالی اعمال می‌شود). بعد از ورود، از مسیر «نمایندگان و دسترسی» رمز را عوض کنید.
+
+## اجرای محلی (VS Code)
+
 ```bash
 npm install
-#  .env
+# فایل .env
 # DATABASE_URL=postgresql://user:pass@host/db?sslmode=require
 npm run dev
 ```
-    **  **   (   migration ).
-##   Render + Neon
-###   «Could not find a production build» 
-  Render     :
+
+جدول‌ها در اولین اجرا **به صورت خودکار** ساخته می‌شوند (نیازی به اجرای migration نیست).
+
+## استقرار روی Render + Neon
+
+### چرا خطای «Could not find a production build» می‌گیرید؟
+
+در لاگ Render فقط این خط دیده می‌شود:
+
 ```
 ==> Running 'npm start'
 ```
- **   `npm run build`  ** →   **Build Command**    .
-`next start`              `.next`  .
-###   ( )
-Render →   → **Settings** →  **Build & Deploy**:
-|  |   |
+
+و **هیچ خطی از `npm run build` وجود ندارد** → یعنی فیلد **Build Command** سرویس شما خالی است.
+`next start` فقط سرور را اجرا می‌کند و خودش بیلد نمی‌سازد، به همین دلیل پوشه‌ی `.next` وجود ندارد.
+
+### راه‌حل قطعی (۲ دقیقه)
+
+Render → سرویس شما → **Settings** → بخش **Build & Deploy**:
+
+| فیلد | مقدار درست |
 | --- | --- |
-| Root Directory |  (     ) |
+| Root Directory | خالی (اگر پروژه در ریشه‌ی ریپو است) |
 | Build Command | `npm install --include=dev && npm run build` |
 | Start Command | `npm run start` |
 | Health Check Path | `/api/health` |
- **Environment** →  :
+
+سپس **Environment** → افزودن متغیرها:
+
 | Key | Value |
 | --- | --- |
-| `DATABASE_URL` |   Neon  `postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require` |
-| `APP_SECRET` |     |
+| `DATABASE_URL` | رشته اتصال Neon، مثلا `postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require` |
+| `APP_SECRET` | یک رشته تصادفی طولانی |
 | `NODE_VERSION` | `20.18.0` |
 | `NPM_CONFIG_PRODUCTION` | `false` |
-  **Manual Deploy → Clear build cache & deploy**.
-> : `--include=dev`    Render  `NODE_ENV=production`     
-> `npm install`  toolchain (typescript  tailwind)      .
-###   (   Build Command   )
- `npm start`    `scripts/start.mjs`   :   `.next`  
-**       `next build` **    `PORT`   Render  .
-       live  (    ).
-###   Blueprint
 
- `render.yaml`           Render 
-**New → Blueprint**          `DATABASE_URL`   .
-###   
- `https://<your-app>.onrender.com/api/health`   :
-- `{"ok":true,"db":true}` →   .
-- `{"ok":false,"reason":"DATABASE_URL   "}` →     .
-- `{"ok":false,"reason":"..."}` →     Neon (  `?sslmode=require`)   .
-## 
--    / +                .
--       .
--    :         .
--    +   +   (`//`).
--         /       .
--       (  )      / .
--     «»  « »   « »  .
--          (  +  )       .
--         (     /).
--   (CSV   UTF-8  Excel)   .
--          .
--    .
-##    APK  PWABuilder
-     :
--  `prebuild`    build     `96…1024` 
-   `maskable` (  ) `apple-touch-icon`    
-     SVG .     PNG    
-       Render   .
--      (`/icons/[file]`, `/screenshots/[file]`,
-  `/apple-touch-icon.png`)          
-       .
--       `<head>`     
-   PWA    .
-###   APK
-1.    Render   (Build Command: `npm install --include=dev && npm run build`).
-2.  [PWABuilder.com](https://www.pwabuilder.com)  ** **     ( `/login`).
-3.  Retest    Action Items   .
-4. `Package For Stores → Android`  `Download Test Package`  .
-##       ()
-** :**   `force-dynamic`          
-  .    (   Render      )
-       .
-** :**
-1. **   ** (`○ Prerendered`).        .
-2. ** ** —  (v8)          .
-3. **Cache-First  ** +     →      .
-4. **   ** ( )     .
-5. ** **  IndexedDB    +  .
-6. ** ** ( )       .
-7. **`/api/ping`**  ( )     +    .
-##    ( )
-    **     **.   
-        **  (OTP)** :
-1.   /   .
-2.       **   **  .
-3.           →    **    **.
-4.        →   .
-5.              .
-6.     «»   ****  ( ).
-###   
- «» →  « »:  SMS.ir    .
-      : `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER`, `SMS_PATTERN`.
->           ** **   
->           .
-##       
-###   «    »
+در آخر **Manual Deploy → Clear build cache & deploy**.
 
-   HTML     **  (. )  **.
-    React  HTML   JS     
-        →  .
-**:**  `scripts/build-sw.mjs`    build    
-  `/_next/static`       .  ** 
- +  **    .
-###  
- `/diagnostics` —   :      
-        GPS   .
- «   »  « »  .
-##    —  
-  **  **   «»       :
-|  |  |
+> نکته: `--include=dev` لازم است چون Render مقدار `NODE_ENV=production` می‌گذارد و در این حالت
+> `npm install` بسته‌های toolchain (typescript و tailwind) را نصب نمی‌کند و بیلد می‌شکند.
+
+### شبکه‌ی ایمنی (اگر باز هم Build Command را فراموش کردید)
+
+اسکریپت `npm start` این پروژه به `scripts/start.mjs` وصل شده است: اگر پوشه‌ی `.next` موجود نباشد،
+**خودش قبل از اجرای سرور یک بار `next build` می‌گیرد** و بعد روی `PORT` مربوط به Render بالا می‌آید.
+پس حتی با تنظیمات ناقص هم سرویس live می‌شود (فقط اولین بوت کندتر است).
+
+### استفاده از Blueprint
+
+فایل `render.yaml` در ریشه‌ی پروژه همه‌ی این تنظیمات را دارد؛ کافیست در Render گزینه‌ی
+**New → Blueprint** را بزنید و ریپو را انتخاب کنید، سپس فقط `DATABASE_URL` را وارد کنید.
+
+### تشخیص سریع مشکل
+
+آدرس `https://<your-app>.onrender.com/api/health` را باز کنید:
+
+- `{"ok":true,"db":true}` → همه‌چیز سالم است.
+- `{"ok":false,"reason":"DATABASE_URL تنظیم نشده است"}` → متغیر محیطی را اضافه کنید.
+- `{"ok":false,"reason":"..."}` → متن خطا مشکل اتصال Neon (معمولاً نبودن `?sslmode=require`) را نشان می‌دهد.
+
+## امکانات
+
+- ورود با نام کاربری/رمز + بررسی شماره همراه فعال روی همان گوشی و هشدار در صورت مغایرت یا آفلاین بودن سیم‌کارت.
+- ورود جداگانه مدیر و داشبورد کامل مدیریتی.
+- سه کلید اصلی نماینده: ثبت اطلاعات داروخانه، ثبت اطلاعات پزشک، ثبت سفارشات داروخانه.
+- تاریخ شمسی خودکار + تقویم انتخابی + ماسک تایپی (`۱۴۰۵/۰۱/۰۱`).
+- ثبت لوکیشن نقطه‌ای روی نقشه به نام همان داروخانه/پزشک و نمایش آن با کلیک روی نام.
+- لیست‌های کشویی قابل جستجو و تایپ (تخصص، پخش، ویزیتور) که مدیر به صورت لحظه‌ای اضافه/حذف می‌کند.
+- صفحات نمایش با ستون «ردیف» و «نام نماینده» و کلید «ارسال اطلاعات» برای مدیر.
+- ثبت تردد روی نقشه به صورت آنلاین و آفلاین (صف محلی + همگام‌سازی خودکار)، ساعت شروع، ثبت وقفه و پایان سفر.
+- ارسال خودکار سفارش به بله، ایتا و واتساپ (شماره یا گروه، با امکان فعال/غیرفعال‌سازی).
+- خروجی اکسل (CSV با انکودینگ UTF-8 مخصوص Excel) از همه بخش‌ها.
+- مدیریت کاربران، رمز عبور، شماره همراه ورود و سطح دسترسی.
+- رصد فعالیت لحظه‌ای نمایندگان.
+
+## 📲 ساخت فایل APK با PWABuilder
+
+همه پیش‌نیازها به‌صورت خودکار آماده می‌شوند:
+
+- اسکریپت `prebuild` پیش از هر build اجرا می‌شود و آیکون‌های `96…1024` پیکسل،
+  نسخه‌های `maskable` (۱۹۲ و ۵۱۲)، `apple-touch-icon` و سه اسکرین‌شات را
+  از روی لوگوی SVG می‌سازد. بنابراین حتی اگر فایل‌های PNG هنگام انتقال به مخزن
+  یا سرور جا بمانند، روی Render دوباره ساخته می‌شوند.
+- علاوه بر آن، مسیرهای پویا (`/icons/[file]`, `/screenshots/[file]`,
+  `/apple-touch-icon.png`) به‌عنوان لایه دوم محافظ، تصویر را در لحظه تولید می‌کنند
+  تا هرگز خطای ۴۰۴ رخ ندهد.
+- سرویس‌ورکر با یک اسکریپت درون‌خطی در `<head>` بلافاصله ثبت می‌شود تا ابزارهای
+  بررسی PWA آن را تشخیص دهند.
+
+### مراحل گرفتن APK
+
+1. تغییرات را روی Render منتشر کنید (Build Command: `npm install --include=dev && npm run build`).
+2. در [PWABuilder.com](https://www.pwabuilder.com) آدرس **صفحه اصلی** سایت را وارد کنید (نه `/login`).
+3. دکمه Retest را بزنید؛ همه Action Items باید سبز شوند.
+4. `Package For Stores → Android` یا `Download Test Package` را بزنید.
+
+## 🌐 پایداری شبکه و کارکرد آفلاین (معماری)
+
+**مشکل قبلی:** همه صفحات `force-dynamic` بودند، یعنی هر بار باز کردن هر صفحه نیاز به
+پاسخ سرور داشت. روی اینترنت موبایل (و سرور رایگان Render که پس از بی‌کاری خاموش می‌شود)
+این درخواست‌ها تایم‌اوت می‌کردند و برنامه بالا نمی‌آمد.
+
+**راه‌حل اصولی:**
+
+1. **همه صفحات استاتیک شدند** (`○ Prerendered`). پوسته برنامه دیگر هیچ وابستگی به سرور ندارد.
+2. **پیش‌کش کامل** — سرویس‌ورکر (v8) در نصب اولیه هر ۳۴ مسیر برنامه را کش می‌کند.
+3. **Cache-First برای صفحات** + بروزرسانی خاموش در پس‌زمینه → باز شدن آنی روی هر اینترنتی.
+4. **مهلت کوتاه برای داده** (۶ ثانیه) و برگشت فوری به کش.
+5. **صف آفلاین** روی IndexedDB برای همه نوشتن‌ها + همگام‌سازی خودکار.
+6. **نشست محلی** (۱۴ روز) تا برنامه بدون سرور هم باز شود.
+7. **`/api/ping`** فوق‌سبک (بدون دیتابیس) برای بیدار کردن سرور + پینگ هر ۴ دقیقه.
+
+## 🔐 تایید سیم‌کارت (روش اصولی)
+
+مرورگرها به دلایل امنیتی **اجازه خواندن شماره سیم‌کارت را نمی‌دهند**. روش استاندارد و
+قابل اتکا، اثبات در دسترس بودن سیم‌کارت با **کد یکبارمصرف (OTP)** است:
+
+1. نماینده نام کاربری/رمز را وارد می‌کند.
+2. سامانه یک کد ۵ رقمی به **شماره ثبت‌شده توسط مدیر** پیامک می‌کند.
+3. اگر آن سیم‌کارت داخل همان گوشی باشد، کد دریافت می‌شود → ورود انجام و **گوشی به حساب قفل می‌شود**.
+4. اگر سیم‌کارت در گوشی نباشد، کدی نمی‌رسد → ورود ممکن نیست.
+5. ورودهای بعدی از همان گوشی بدون کد انجام می‌شود؛ هر گوشی دیگری مسدود است.
+6. مدیر می‌تواند از صفحه «کاربران» گوشی را **آزاد** کند (تعویض دستگاه).
+
+### تنظیم سرویس پیامک
+صفحه «پیام‌رسان‌ها» → بخش «سرویس پیامک»: کاوه‌نگار، SMS.ir، ملی‌پیامک یا آدرس سفارشی.
+می‌توان با متغیرهای محیطی هم تنظیم کرد: `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER`, `SMS_PATTERN`.
+
+> اگر سرویس پیامک تنظیم نشده باشد، کد به‌صورت خودکار به **اعلان مدیر** ارسال می‌شود تا
+> شفاهی به نماینده بدهد؛ بنابراین سامانه بدون پیامک هم کار می‌کند.
+
+## 🩺 عیب‌یابی و پایداری روی اینترنت موبایل
+
+### علت واقعی «فقط با وای‌فای کار می‌کند»
+سرویس‌ورکر فقط صفحات HTML را کش می‌کرد اما **فایل‌های جاوااسکریپت (۱.۳ مگابایت) را نه**.
+چون برنامه یک اپ React است، HTML بدون چانک‌های JS بی‌فایده است؛ روی وای‌فای سریع
+دانلود می‌شدند ولی روی اینترنت موبایل تایم‌اوت می‌کردند → صفحه سفید.
+
+**راه‌حل:** اسکریپت `scripts/build-sw.mjs` پس از هر build اجرا می‌شود، فهرست واقعی
+همه چانک‌های `/_next/static` را می‌خواند و در سرویس‌ورکر ثبت می‌کند. حالا **۴۱ فایل
+استاتیک + ۳۰ صفحه** به‌طور کامل پیش‌کش می‌شوند.
+
+### صفحه عیب‌یابی
+آدرس `/diagnostics` — ۱۰ آزمون زنده: نوع شبکه، سرویس‌ورکر، تعداد فایل‌های کش‌شده،
+سرعت پاسخ سرور، دیتابیس، نشست آفلاین، شناسه دستگاه، GPS و صف آفلاین.
+دکمه «پاک‌سازی و نصب مجدد» و «کپی گزارش» هم دارد.
+
+## 🔐 کنترل سیم‌کارت — چهار حالت
+
+مدیر برای **هر کاربر جداگانه** از صفحه «کاربران» یکی از این حالت‌ها را انتخاب می‌کند:
+
+| حالت | رفتار |
 |---|---|
-| ` ` |     |
-| ` ` |          |
-| ` ` () |             |
-| ` ` | :           |
-   « »     .
-##       
-### ) Keep-Alive —    
-         :
+| `بدون بررسی` | هیچ کنترلی انجام نمی‌شود |
+| `تطبیق شماره` | شماره واردشده باید با شماره ثبت‌شده مدیر یکی باشد |
+| `قفل گوشی` (پیش‌فرض) | علاوه بر شماره، حساب به اولین گوشی قفل می‌شود؛ گوشی دیگر مسدود |
+| `تایید پیامکی` | سخت‌گیرانه‌ترین: با کد پیامکی اثبات می‌شود سیم‌کارت داخل همان گوشی است |
+
+مدیر با دکمه «آزادسازی گوشی» می‌تواند اجازه تعویض دستگاه بدهد.
+
+## 🛡 مقاوم‌سازی سرور در برابر قطعی شبکه
+
+### ۱) Keep-Alive — جلوگیری از خوابیدن سرویس
+دو مسیر بدون احراز هویت و بدون تماس با دیتابیس:
+
 ```
-GET /ping        → 200 "OK"        (  ~ms)
+GET /ping        → 200 "OK"        (زمان پاسخ ~۶ms)
 GET /ping?json   → {"status":"OK","uptimeMs":...}
-GET /api/ping    → 
+GET /api/ping    → همان
 HEAD /ping       → 200
 ```
-** UptimeRobot:** New Monitor → HTTP(s) → URL: `https://<app>.onrender.com/ping`
-→ Interval: ** **.      Render   .
-### ) Retry  Exponential Backoff + Jitter
- `src/lib/retry.ts`:
-| API |  |
+
+**تنظیم UptimeRobot:** New Monitor → HTTP(s) → URL: `https://<app>.onrender.com/ping`
+→ Interval: **۵ دقیقه**. با این کار سرویس رایگان Render هرگز خاموش نمی‌شود.
+
+### ۲) Retry با Exponential Backoff + Jitter
+ماژول `src/lib/retry.ts`:
+
+| API | کاربرد |
 |---|---|
-| `withRetry(fn, opts)` |       |
-| `withRetrySafe(fn, fallback)` |      |
-| `fetchWithRetry(url, init)` |  HTTP  (  ) |
-| `dbRetry(fn, label)` |      |
-| `dbTransaction(fn)` |   BEGIN/COMMIT/ROLLBACK  retry |
-**  (Full Jitter):** `s → s → s → s → s`   ** **
-                .
-**  :** `ECONNRESET`, `ETIMEDOUT`, `ECONNREFUSED`, `EAI_AGAIN`, `EPIPE` …
- PostgreSQL `08xxx` () `53xxx` () `57Pxx` () `40001/40P01` ()
- HTTP `5xx`, `429`, `408`   «endpoint is disabled»  Neon.
-**   (  ):** `4xx`    `23505` `AbortError`.
-### )   Neon
-`src/db/index.ts`      :
+| `withRetry(fn, opts)` | اجرای هر عملیات با تلاش مجدد |
+| `withRetrySafe(fn, fallback)` | نسخه امن با مقدار پیش‌فرض |
+| `fetchWithRetry(url, init)` | درخواست HTTP مقاوم (پیام‌رسان، پیامک، پروکسی) |
+| `dbRetry(fn, label)` | کوئری دیتابیس با تلاش مجدد |
+| `dbTransaction(fn)` | تراکنش با BEGIN/COMMIT/ROLLBACK و retry |
+
+**الگوی تاخیر (Full Jitter):** `۱s → ۲s → ۴s → ۸s → ۱۶s` با سقف **۳۰ ثانیه**؛
+هر مقدار به‌صورت تصادفی بین نصف تا کل مقدار نمایی انتخاب می‌شود تا رگبار همزمان ایجاد نشود.
+
+**خطاهای قابل تکرار:** `ECONNRESET`, `ETIMEDOUT`, `ECONNREFUSED`, `EAI_AGAIN`, `EPIPE` …
+کلاس‌های PostgreSQL `08xxx` (اتصال)، `53xxx` (منابع)، `57Pxx` (خاموشی)، `40001/40P01` (تداخل)،
+پاسخ‌های HTTP `5xx`, `429`, `408` و پیام «endpoint is disabled» مخصوص Neon.
+
+**خطاهای غیرقابل تکرار (فوراً پرتاب می‌شوند):** `4xx`، نقض کلید یکتا `23505`، `AbortError`.
+
+### ۳) اتصال دیتابیس Neon
+`src/db/index.ts` رشته اتصال را خودکار نرمال می‌کند:
+
 ```
- : postgresql://u:p@ep-cool-fire-123.eu-central-1.aws.neon.tech/neondb
- : postgresql://u:p@ep-cool-fire-123-pooler.eu-central-1.aws.neon.tech/neondb
+ورودی : postgresql://u:p@ep-cool-fire-123.eu-central-1.aws.neon.tech/neondb
+خروجی : postgresql://u:p@ep-cool-fire-123-pooler.eu-central-1.aws.neon.tech/neondb
         ?sslmode=require&connect_timeout=15&application_name=sabt-etelaat-kol
 ```
--    endpoint  **`-pooler`** (PgBouncer)
-- **`connect_timeout=15`**     
-- `statement_timeout`  `query_timeout`   
-- `keepAlive`  `max=8`, `min=0`, `idleTimeout=30s`
--  `pool.on("error")`         
-`GET /api/health`    :
-`{"ok":true,"db":true,"latencyMs":8,"pooler":true,"connectTimeoutSec":15}`
-##   «This page couldn't load»    
-###  
-   **-**         
-           .
 
-### ) HTML   
- `next.config.ts`   :
+- تبدیل خودکار به endpoint نوع **`-pooler`** (PgBouncer)
+- **`connect_timeout=15`** برای فرصت بیدار شدن دیتابیس
+- `statement_timeout` و `query_timeout` برابر ۲۰ ثانیه
+- `keepAlive` فعال، `max=8`, `min=0`, `idleTimeout=30s`
+- شنونده `pool.on("error")` تا خطای اتصال بی‌کار فرآیند را از پا درنیاورد
+
+`GET /api/health` وضعیت کامل را برمی‌گرداند:
+`{"ok":true,"db":true,"latencyMs":8,"pooler":true,"connectTimeoutSec":15}`
+
+## 📡 رفع «This page couldn't load» و صفحه آفلاین چسبنده
+
+### ریشه مشکل
+سرویس‌ورکر برای ناوبری **کش-اول** بود؛ روی اینترنت موبایل ایران که سرور در دسترس
+نبود، نسخه کش‌شده سرو می‌شد و کاربر در صفحه آفلاین گیر می‌کرد.
+
+### ۱) HTML هرگز کش نمی‌شود
+در `next.config.ts` برای همه مسیرها:
 `Cache-Control: no-cache, no-store, must-revalidate, max-age=0` + `Pragma: no-cache` + `Expires: 0`
-  `/_next/static/*`  `immutable`  (  ).
-### )     
- `ConnectionStatus`:     
-**«     —       »**
-  « » «»  «».       .
-   **  **   ( `navigator.onLine`     )
-        .
-### ) :  «-»
+با استثنای `/_next/static/*` که `immutable` می‌ماند (نامشان هش‌دار است).
+
+### ۲) پیام واضح به‌جای صفحه آفلاین
+کامپوننت `ConnectionStatus`: نوار پایین صفحه با پیام
+**«ارتباط با سرور برقرار نیست — لطفاً اتصال اینترنت خود را بررسی کنید»**
+به‌همراه دکمه‌های «بررسی مجدد»، «عیب‌یابی» و «بستن». کاربر می‌تواند کار خود را ادامه دهد.
+تشخیص آفلاین با **پینگ واقعی سرور** انجام می‌شود (نه `navigator.onLine` که در ایران گمراه‌کننده است)
+و فقط پس از دو شکست پیاپی هشدار می‌دهد.
+
+### ۳) سرویس‌ورکر: ناوبری «شبکه-اول»
 ```js
 if (req.mode === "navigate") {
-         cache: "no-store"
-      →     (   )
-     →   (/panel  /)     
-     →      
+  ❶ شبکه با مهلت ۵ ثانیه و cache: "no-store"
+  ❷ اگر شکست خورد → همان صفحه از کش (برنامه کامل کار می‌کند)
+  ❸ اگر نبود → پوسته اپ (/panel یا /) تا مسیریابی کلاینت ادامه یابد
+  ❹ آخرین راه → صفحه راهنما با دکمه تلاش مجدد
 }
 ```
- RSC (  Next)          .
-### )   +  
--     (  ).
--  /  **IndexedDB**    
-  «          »   .
--  «N    »   **« »**   .
--    Background Sync        .
--  `/offline`   :        
-  «   »     .
-##       
-> **  Laravel:**  `bot-generator-bale-telegram-laravel-10`  PHP/MySQL  
->   « »     .    PHP   
->        .    (Bot API / + )
->    TypeScript         .
-###   —  `messengers`
-|  |  |
+درخواست‌های RSC (ناوبری داخلی Next) هم مدیریت می‌شوند تا جابه‌جایی بین صفحات آفلاین کار کند.
+
+### ۴) کار آفلاین + ارسال دستی
+- خواندن داده‌ها از کش (آخرین نسخه دریافتی).
+- هر ثبت/ویرایش در **IndexedDB** صف می‌شود و پیام
+  «اطلاعات ذخیره شد و پس از وصل شدن اینترنت ارسال می‌شود» نمایش داده می‌شود.
+- نوار «N مورد در انتظار ارسال» با دکمه **«ارسال اکنون»** برای ارسال دستی.
+- ارسال خودکار با Background Sync، بازگشت اینترنت، فوکوس صفحه و هر ۲۵ ثانیه.
+- صفحه `/offline` دیگر بن‌بست نیست: هر ۸ ثانیه خودکار بررسی می‌کند و دکمه
+  «ادامه در حالت آفلاین» کاربر را وارد پنل می‌کند.
+
+## 📨 سیستم ارسال خودکار سفارش به پیام‌رسان‌ها
+
+> **درباره پروژه Laravel:** پروژه `bot-generator-bale-telegram-laravel-10` با PHP/MySQL نوشته شده
+> و برای «ساخت ربات» است، نه ارسال اعلان سفارش. راه‌اندازی یک سرویس PHP جداگانه فقط برای
+> ارسال یک متن، هزینه و پیچیدگی اضافه دارد. بنابراین همان منطق (Bot API تلگرام/بله + ایتایار)
+> به‌صورت بومی در TypeScript پیاده شد؛ نتیجه یکسان و نگهداری بسیار ساده‌تر است.
+
+### مدل دیتابیس — جدول `messengers`
+| ستون | توضیح |
 |---|---|
 | `platform` | telegram / bale / eitaa / whatsapp |
-| `label` |     |
+| `label` | عنوان دلخواه برای شناسایی |
 | `targetType` | group / channel / phone |
-| `target` | chat_id      |
-| `token` |     API |
-| `provider` |   : whatsiplus / ultramsg / cloudapi / custom |
-| `apiUrl` |    `{phone}`  `{text}`  `{token}` |
-| `enabled` | /    |
-| `lastStatus`, `lastOkAt`, `lastErrorAt` |        |
- `message_logs`     (/ +  )   .
-###   (`src/lib/messaging.ts`)
+| `target` | chat_id، آیدی کانال یا شماره تلفن |
+| `token` | توکن ربات یا کلید API |
+| `provider` | سرویس واسط واتساپ: whatsiplus / ultramsg / cloudapi / custom |
+| `apiUrl` | آدرس سفارشی با `{phone}` و `{text}` و `{token}` |
+| `enabled` | فعال/غیرفعال بودن این مقصد |
+| `lastStatus`, `lastOkAt`, `lastErrorAt` | وضعیت آخرین ارسال برای نمایش در پنل |
+
+جدول `message_logs` تاریخچه کامل هر ارسال (موفق/ناموفق + متن خطا) را نگه می‌دارد.
+
+### توابع اصلی (`src/lib/messaging.ts`)
 ```ts
-formatOrderMessage(order)      //   
-sendOne(target, text)          //     ( → )
-dispatchText(text, orderId?)   //     
-dispatchOrder(order)           //   
-fetchUpdates(platform, token)  //   chat_id
+formatOrderMessage(order)      // ساخت متن سفارش
+sendOne(target, text)          // ارسال به یک مقصد (مستقیم → پروکسی)
+dispatchText(text, orderId?)   // ارسال به همه مقصدهای فعال
+dispatchOrder(order)           // ارسال یک سفارش
+fetchUpdates(platform, token)  // کشف خودکار chat_id
 ```
-###  
--    ** **    →  →   (Full Jitter)  .
--   `Promise.allSettled`    **     **.
--        ** Cloudflare**  .
--          ( whatsiplus)   ****  .
-###   
-|  |  |  |
-|---|---|---|
-| **** | @BotFather → `/newbot` | chat_id    `-100…` |
-| **** | @BotFather   → `/newbot` | chat_id  |
-| **** |   `eitaayar.ir` |    `@` |
-| **** |  API  `whatsiplus.ir` ( UltraMsg / Cloud API) |   |
-     **«   chat_id»**    :     
-               .
-##       
-> ** :** `getLine1Number()`  MSISDN        
->       →  `null` .  iOS   API  .
->     .
 
-###  API
-|  |  |
+### مدیریت خطا
+- هر درخواست تا **۳ بار** با فاصله ۱ → ۲ → ۴ ثانیه (Full Jitter) تکرار می‌شود.
+- ارسال‌ها با `Promise.allSettled` موازی انجام می‌شوند؛ **شکست یکی بقیه را متوقف نمی‌کند**.
+- اگر ارسال مستقیم شکست بخورد، خودکار از **پروکسی Cloudflare** تلاش می‌شود.
+- پاسخ سرویس‌هایی که در خطا هم کد ۲۰۰ می‌دهند (مثل whatsiplus) از روی **بدنه** بررسی می‌شود.
+
+### راهنمای دریافت توکن
+| پیام‌رسان | توکن | مقصد |
+|---|---|---|
+| **تلگرام** | @BotFather → `/newbot` | chat_id عددی؛ گروه با `-100…` |
+| **بله** | @BotFather داخل بله → `/newbot` | chat_id عددی |
+| **ایتا** | ثبت‌نام در `eitaayar.ir` | آیدی کانال با `@` |
+| **واتساپ** | کلید API از `whatsiplus.ir` (یا UltraMsg / Cloud API) | شماره مقصد |
+
+برای تلگرام و بله دکمه **«🔎 دریافت خودکار chat_id»** در پنل وجود دارد: ربات را در گروه عضو
+کنید، یک پیام بفرستید و دکمه را بزنید تا فهرست چت‌ها با یک کلیک انتخاب شود.
+
+## 📱 ورود از اپلیکیشن موبایل با سیم‌کارت
+
+> **واقعیت فنی:** `getLine1Number()` فیلد MSISDN را از سیم‌کارت می‌خواند، اما همراه اول و
+> ایرانسل این فیلد را خالی می‌گذارند → معمولاً `null` برمی‌گردد. در iOS هم چنین APIای وجود ندارد.
+> بنابراین معماری سه‌لایه پیاده شد.
+
+### مسیرهای API
+| مسیر | کار |
 |---|---|
-| `POST /api/mobile/nonce` |  nonce  ( Replay) |
-| `POST /api/mobile/login-with-phone` |     +  HMAC |
-| `POST /api/auth/otp` |      |
-### 
-1. **HMAC-SHA256**  `nonce|timestamp|deviceId|phone|simFingerprint`  `MOBILE_APP_SECRET`
-2. **nonce **     —    
-3. ** **      
-4. ICCID/IMSI      ** SHA-256** 
-###   ()
+| `POST /api/mobile/nonce` | صدور nonce یکبارمصرف (ضد Replay) |
+| `POST /api/mobile/login-with-phone` | ورود با شماره سیم‌کارت + امضای HMAC |
+| `POST /api/auth/otp` | مسیر جایگزین با کد پیامکی |
+
+### امنیت
+1. **HMAC-SHA256** روی `nonce|timestamp|deviceId|phone|simFingerprint` با `MOBILE_APP_SECRET`
+2. **nonce یکبارمصرف** با انقضای ۳ دقیقه — تلاش دوم رد می‌شود
+3. **مهر زمانی** با تحمل ۵ دقیقه اختلاف ساعت
+4. ICCID/IMSI هرگز خام ذخیره نمی‌شود؛ فقط **هش SHA-256** آن
+
+### کدهای پاسخ (تست‌شده)
 ```
-200 TOKEN                    ←  
-401 BAD_SIGNATURE            ←  
+200 TOKEN                    ← ورود موفق
+401 BAD_SIGNATURE            ← امضای جعلی
 401 BAD_NONCE                ← Replay Attack
-404 PHONE_NOT_REGISTERED     ←    
-422 SIM_NUMBER_UNAVAILABLE   ←     →   
-403 DEVICE_MISMATCH          ←    
-403 SIM_CHANGED              ←    
-403 PASSWORD_LOGIN_REQUIRED  ←       
+404 PHONE_NOT_REGISTERED     ← شماره در سیستم نیست
+422 SIM_NUMBER_UNAVAILABLE   ← شماره روی سیم نبود → مسیر کد پیامکی
+403 DEVICE_MISMATCH          ← سیم‌کارت در گوشی دیگری
+403 SIM_CHANGED              ← سیم‌کارت گوشی عوض شده
+403 PASSWORD_LOGIN_REQUIRED  ← تایید شماره برای این کاربر خاموش است
 ```
-###  
- `mobile/`  `App.tsx` `src/simAuth.ts` (React Native)   Flutter
-       .  `MOBILE_APP_SECRET`  
-Render    .
-##        
-### )      
- `targets`   `userId`, `period` ( ), `productKey`,
-`quantity`, `priceDistributor`, `pricePharmacy`.
--  ** →   **:         /
-           «    ».
-- `GET /api/targets`   :     (  
-  )      .
-- **     **           
-      .
--  « »       .
-### )   
-`GET /api/records/lookup?type=pharmacies|doctors&name=…&phone=…`
-   ( «/»  / ) 
-« »  «»    .      
-                .
-### )    
-      :
--   «  »        
-        .
--  **«   »**      
-          .
-##    : Render  NdcoHub.ir
-          ****  :
-|  |  |  |
-|---|---|---|
-| NdcoHub () | `https://ndcohub.ir` |    —     |
-| Render | `https://namayandeelmi-javad.onrender.com` |      |
-### )      
-`src/lib/endpoints.ts` —          
-      **     **.
-      .
-### )  
-     :
-- `uid` —   (UUID)       
-- `updated_at` —     
-- `origin` —        
-**:**    (   )      `pull`  
-  `push` .  : **Last-Write-Wins**   `updated_at`.
-** :**      `sek.sync=on`   
-           « »
- .  `updated_at < excluded.updated_at`      .
 
-### )  
-|  |  |
+### کد اپلیکیشن
+پوشه `mobile/` شامل `App.tsx`، `src/simAuth.ts` (React Native) و معادل Flutter
+به‌همراه راهنمای کامل نصب، مجوزها و تست است. متغیر `MOBILE_APP_SECRET` باید در
+Render و اپ یکسان باشد.
+
+## 🎯 تارگت فروش، تشخیص تکراری و پرکردن خودکار
+
+### ۱) تارگت به تفکیک نماینده و کالا
+جدول `targets` با ستون‌های `userId`, `period` (ماه شمسی), `productKey`,
+`quantity`, `priceDistributor`, `pricePharmacy`.
+
+- صفحه **مدیر → 🎯 تارگت فروش**: انتخاب نماینده و دوره، ورود تعداد و قیمت پخش/داروخانه
+  برای هر کالا، محاسبه خودکار ارزش ریالی، و دکمه «اعمال قیمت‌ها برای همه نمایندگان».
+- `GET /api/targets` پیشرفت را برمی‌گرداند: تعداد هدف، فروش انجام‌شده (جمع سفارش‌های همان
+  دوره)، باقیمانده، درصد تحقق و ارزش ریالی.
+- **کنار هر کالا در فرم سفارش** تارگت، فروش و باقیمانده نمایش داده می‌شود و با تایپ تعداد،
+  باقیمانده به‌صورت زنده کم می‌شود.
+- پنل «پیشرفت تارگت» در صفحه اصلی نماینده و گزارش ماهانه.
+
+### ۲) هشدار رکورد تکراری
+`GET /api/records/lookup?type=pharmacies|doctors&name=…&phone=…`
+نام‌ها نرمال‌سازی می‌شوند (حذف «داروخانه/دکتر»، نیم‌فاصله، ی/ك عربی) تا
+«داروخانه شفا» و «شفا» یکسان تشخیص داده شوند. هنگام تایپ نام، کارت هشدار زرد
+با مشخصات رکورد قبلی و نام ثبت‌کننده ظاهر می‌شود و پیش از ثبت هم تاییدیه گرفته می‌شود.
+
+### ۳) پرکردن خودکار فرم سفارش
+با تایپ نام داروخانه در فرم سفارش:
+- کارت آبی «سابقه این داروخانه» با تعداد سفارش‌های قبلی، جمع کالا و جایزه،
+  تاریخ آخرین سفارش و ریز اقلام فروخته‌شده.
+- دکمه **«📥 پرکردن خودکار فیلدها»** که مسئول سفارش، تلفن، آدرس، لوکیشن،
+  پخش و ویزیتور را از آخرین سفارش پر می‌کند.
+
+## 🔄 معماری دو سروره: Render ↔ NdcoHub.ir
+
+برنامه روی دو دامنه اجرا می‌شود و داده‌ها بین آن‌ها **دوطرفه** همگام می‌شوند:
+
+| سرور | دامنه | نقش |
+|---|---|---|
+| NdcoHub (نت‌افراز) | `https://ndcohub.ir` | سرور داخل ایران — سریع و بدون فیلتر |
+| Render | `https://namayandeelmi-javad.onrender.com` | سرور پشتیبان خارج از کشور |
+
+### الف) انتخاب خودکار سرور در سمت کاربر
+`src/lib/endpoints.ts` — کلاینت سریع‌ترین سرورِ در دسترس را انتخاب می‌کند و اگر
+درخواستی روی سرور فعلی شکست بخورد، **خودکار روی سرور دیگر تکرار می‌شود**.
+پس قطعی یکی، کاربر را متوقف نمی‌کند.
+
+### ب) همگام‌سازی داده
+هر جدول سه ستون کمکی دارد:
+- `uid` — شناسه سراسری (UUID) تا شناسه‌های عددی دو سرور تداخل نکنند
+- `updated_at` — با تریگر خودکار به‌روز می‌شود
+- `origin` — نام سروری که رکورد در آن ساخته شده
+
+**جریان:** هر ۵ دقیقه (و با دکمه دستی) هر سرور تغییرات همتا را `pull` و تغییرات
+خود را `push` می‌کند. حل تعارض: **Last-Write-Wins** بر اساس `updated_at`.
+
+**ضد پینگ‌پنگ:** هنگام اعمال داده‌های همتا، پرچم `sek.sync=on` تنظیم می‌شود تا
+تریگر زمان اصلی رکورد را حفظ کند؛ بنابراین رکورد اکو‌شده دوباره «تغییر یافته»
+تلقی نمی‌شود. شرط `updated_at < excluded.updated_at` هم نسخه‌های قدیمی را رد می‌کند.
+
+### ج) مسیرهای همگام‌سازی
+| مسیر | کار |
 |---|---|
-| `POST /api/sync/pull` |      (  HMAC) |
-| `POST /api/sync/push` |      |
-| `POST /api/sync/run` |  / (`x-sync-key`) |
-| `GET /api/sync/status` |     |
- ** →   **:     /
- « » « »  «  ».
-### )  
-** Render:**
+| `POST /api/sync/pull` | همتا تغییرات ما را می‌گیرد (با امضای HMAC) |
+| `POST /api/sync/push` | همتا تغییرات خود را می‌فرستد |
+| `POST /api/sync/run` | اجرای دستی/کرون (`x-sync-key`) |
+| `GET /api/sync/status` | وضعیت، مکان‌نماها و گزارش |
+
+صفحه **مدیر → 🔄 همگام‌سازی سرورها**: وضعیت هر همتا، آمار دریافت/ارسال،
+دکمه «همگام‌سازی اکنون»، «همگام‌سازی کامل» و «سنجش سرعت سرورها».
+
+### د) متغیرهای محیطی
+
+**روی Render:**
 ```
 NODE_NAME=render
-SYNC_SECRET=<     >
+SYNC_SECRET=<کلید یکسان روی هر دو سرور>
 SYNC_PEERS=ndcohub|https://ndcohub.ir
 SYNC_INTERVAL_MINUTES=5
 NEXT_PUBLIC_ENDPOINTS=https://ndcohub.ir,https://namayandeelmi-javad.onrender.com
 PUBLIC_BASE_URL=https://namayandeelmi-javad.onrender.com
 ```
-** NdcoHub** ( `.env.ndcohub.example`   ):
+
+**روی NdcoHub** (فایل `.env.ndcohub.example` را کپی کنید):
 ```
 NODE_NAME=ndcohub
-SYNC_SECRET=< >
+SYNC_SECRET=<همان کلید>
 SYNC_PEERS=render|https://namayandeelmi-javad.onrender.com
 NEXT_PUBLIC_ENDPOINTS=https://ndcohub.ir,https://namayandeelmi-javad.onrender.com
 PUBLIC_BASE_URL=https://ndcohub.ir
 ```
-### ) CI/CD    
-- `.github/workflows/deploy.yml` —   **  GitLab**     
-- `.gitlab-ci.yml` —    **  GitHub**
- : `GITLAB_REPO_URL`, `GITLAB_TOKEN`, `RENDER_DEPLOY_HOOK`,
+
+### ه) CI/CD روی هر دو مخزن
+- `.github/workflows/deploy.yml` — بررسی، ساخت، **آینه‌سازی روی GitLab**، انتشار روی هر دو سرور
+- `.gitlab-ci.yml` — همان جریان با **آینه‌سازی روی GitHub**
+
+اسرار موردنیاز: `GITLAB_REPO_URL`, `GITLAB_TOKEN`, `RENDER_DEPLOY_HOOK`,
 `NDCOHUB_DEPLOY_HOOK`, `SYNC_SECRET`.
-##       GitHub / GitLab
- `git status`    «nothing to commit»     
-    (         ).
-### :     
-1.   ****  .
-2.  ** →   ** .
-3.  **«    (ZIP)»**  .
-4.  ZIP         (  ).
-5. :
+
+## 📦 انتقال کد از سرور به GitHub / GitLab
+
+اگر `git status` روی سیستم شما «nothing to commit» می‌دهد، یعنی فایل‌های جدید هنوز
+روی سیستم شما نیستند (کدها روی سرور به‌روز شده‌اند، نه روی پوشه محلی شما).
+
+### راه‌حل: دانلود سورس از خود برنامه
+
+1. با حساب **مدیر** وارد شوید.
+2. به **مدیریت → 🔄 همگام‌سازی سرورها** بروید.
+3. دکمه **«📦 دانلود سورس کامل (ZIP)»** را بزنید.
+4. محتوای ZIP را در پوشه پروژه روی سیستم کپی کنید (جایگزین فایل‌های قدیمی).
+5. سپس:
+
 ```bash
 git add -A
-git status                       #       
-git commit -m "  "
+git status                       # حالا فایل‌های تغییر یافته را نشان می‌دهد
+git commit -m "به‌روزرسانی کامل برنامه"
 git push origin main
-git push gitlab main             #   GitLab  
+git push gitlab main             # اگر مخزن GitLab هم دارید
 ```
->   `node_modules` `.next`  `.env`  (    ).
->     `HOW-TO-UPDATE.md`   ZIP  .
- API: `GET /api/source` ( ) —  `GET /api/source?list=1`    .
-##    
-### )    /
-       .   
-( «»)          
-   .
-**:**        ****
-          (   
-    ).
-### )    
- `/api/geocode`   (    CORS    ):
--       +  « » +  Enter
--         ( / + )
--     : `35.7219, 51.4089`
--  «    » ( )
--      (Photon  Nominatim)    
 
->  : `Number(null)`    ****   
->    «    »     
-> .      .
-##    +   
-###  
-         :
-|  |  |
+> آرشیو شامل `node_modules`، `.next` و `.env` نیست (نیازی نیست و امن‌تر است).
+> راهنمای گام‌به‌گام داخل فایل `HOW-TO-UPDATE.md` در همان ZIP قرار دارد.
+
+مسیر API: `GET /api/source` (فقط مدیر) — و `GET /api/source?list=1` برای دیدن فهرست فایل‌ها.
+
+## 🛠 دو اصلاح مهم
+
+### ۱) نمایش نشدن دکمه‌های ویرایش/حذف
+تنظیمات ستون‌های جدول یک‌بار در دیتابیس ذخیره می‌شود. وقتی ستون جدیدی
+(مثل «عملیات») به برنامه اضافه می‌شد، در نسخه ذخیره‌شده وجود نداشت و
+هرگز نمایش داده نمی‌شد.
+
+**راه‌حل:** ستون‌های ذخیره‌شده هنگام بارگذاری با پیش‌فرض‌های برنامه **ادغام**
+می‌شوند؛ هر ستون جدید خودکار به انتهای فهرست اضافه می‌گردد (بدون از دست رفتن
+ترتیب یا تنظیمات قبلی مدیر).
+
+### ۲) نبود جستجو روی نقشه
+مسیر `/api/geocode` اضافه شد (پروکسی سمت سرور تا CORS و فیلترینگ مشکل‌ساز نباشد):
+
+- جستجوی خودکار پس از توقف تایپ + دکمه «🔍 جستجو» + کلید Enter
+- دکمه 📍 برای جستجو با نام همان رکورد (نام داروخانه/پزشک + شهر)
+- پشتیبانی از ورود مستقیم مختصات: `35.7219, 51.4089`
+- دکمه «🏷 دریافت آدرس این نقطه» (جستجوی معکوس)
+- دو ارائه‌دهنده پشت سر هم (Photon سپس Nominatim) تا نتیجه همیشه برگردد
+
+> باگ ریشه‌ای: `Number(null)` در جاوااسکریپت برابر **صفر** است، بنابراین هر
+> جستجوی متنی به‌اشتباه «جستجوی معکوس در مختصات ۰،۰» تلقی می‌شد و نتیجه خالی
+> برمی‌گرداند. حالا وجود پارامتر جداگانه بررسی می‌شود.
+
+## 🧭 نقشه جامع + رفع خطاهای بیلد
+
+### فایل‌های تکمیل‌شده
+سه فایل ناقص که خطای بیلد می‌دادند، کامل ساخته شدند:
+
+| فایل | کار |
 |---|---|
-| `src/lib/geo.ts` |           +  `resolveArea`, `provinceOf`, `distanceKm` |
-| `src/components/screens/MapExplorer.tsx` |     ///   |
-| `src/app/panel/map`  `src/app/admin/map` |  «  » |
-`fetchJson`  `fetchRows`   `src/lib/useLive.ts`    `MapBox`
-  `MapArea`   (    ).
-###    
-**) `Custom Cache-Control headers detected for /_next/static`**
-   `/_next/static`   ( Next.js   `immutable`  )
-  `no-store`   `/:path((?!_next/).*)`     .
-**) `Encountered unexpected file in NFT list`**
- `/api/source`  `fs`  `path`   import    
-  Turbopack      .   
- **     **  .
-: `npm run build`       .
+| `src/lib/geo.ts` | مختصات ۳۱ استان، ۳۱ شهر بزرگ و ۲۲ منطقه تهران + توابع `resolveArea`, `provinceOf`, `distanceKm` |
+| `src/components/screens/MapExplorer.tsx` | نقشه جامع با فیلتر استان/شهر/منطقه/نماینده و جستجو |
+| `src/app/panel/map` و `src/app/admin/map` | صفحات «🧭 نقشه جامع» |
+
+`fetchJson` و `fetchRows` هم به `src/lib/useLive.ts` اضافه شدند و `MapBox`
+حالا از `MapArea` پشتیبانی می‌کند (تمرکز نقشه روی محدوده انتخاب‌شده).
+
+### رفع دو هشدار بیلد
+
+**۱) `Custom Cache-Control headers detected for /_next/static`**
+هدر دستی روی `/_next/static` حذف شد (خود Next.js آن را `immutable` سرو می‌کند)
+و قاعده `no-store` با الگوی `/:path((?!_next/).*)` فقط به صفحات محدود شد.
+
+**۲) `Encountered unexpected file in NFT list`**
+مسیر `/api/source` با `fs` و `path` کار می‌کند؛ import ثابت آن‌ها باعث می‌شد
+ابزار ردیابی Turbopack کل پروژه را وابستگی تلقی کند. حالا این ماژول‌ها
+به‌صورت **داینامیک و فقط در زمان اجرا** بارگذاری می‌شوند.
+
+نتیجه: `npm run build` بدون هیچ هشدار یا خطایی کامل می‌شود.

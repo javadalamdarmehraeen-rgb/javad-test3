@@ -1,44 +1,49 @@
 /* ============================================================
- *   «  » —   ( )
+ *  سرویس‌ورکر «ثبت اطلاعات کل» — نسخه ۹ (آفلاین کامل)
  *
- *   :    HTML *    CSS*
- *     .       
- *      JS      .
- *     scripts/build-sw.mjs    build  .
+ *  نکته کلیدی: علاوه بر صفحات HTML، *همه فایل‌های جاوااسکریپت و CSS*
+ *  برنامه هم پیش‌کش می‌شوند. بدون این کار، روی اینترنت موبایل صفحه
+ *  باز می‌شد ولی چانک‌های JS تایم‌اوت می‌کردند و صفحه سفید می‌ماند.
+ *  این فایل توسط scripts/build-sw.mjs پس از هر build تولید می‌شود.
  * ============================================================ */
+
 const BUILD = "__BUILD_ID__";
 const SHELL = `sek-shell-${BUILD}`;
-
 const DATA = `sek-data-${BUILD}`;
+
 const API_TIMEOUT = 6000;
 const ASSET_TIMEOUT = 20000;
-const NAV_TIMEOUT = 5000; //    HTML       
-/**              */
+const NAV_TIMEOUT = 5000; // مهلت کوتاه برای HTML تا کاربر روی اینترنت کند معطل نماند
+
+/** پاسخ کش‌شده را با هدر نشانه‌گذاری می‌کند تا رابط کاربری بداند آفلاین است */
 function offlineFlagged(res) {
   const h = new Headers(res.headers);
   h.set("x-sek-offline", "1");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
+
 const PAGES = __PAGES__;
 const ASSETS = __ASSETS__;
 const EXTRAS = __EXTRAS__;
 const RSC_PAGES = __RSC_PAGES__;
 void RSC_PAGES;
-/* ---------------- :   ---------------- */
+
+/* ---------------- نصب: پیش‌کش کامل ---------------- */
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
-      //   (JS/CSS)  —     
+      // فایل‌های حیاتی (JS/CSS) اول — بدون اینها برنامه اجرا نمی‌شود
       await addAll(cache, ASSETS, 6);
       await addAll(cache, PAGES, 4);
       await addAll(cache, EXTRAS, 3);
       const cs = await self.clients.matchAll();
-      cs.forEach((c) => c.postMessage({ type: "precache-done", assets: ASSETS.length, pages: PAGES.len.length }));
+      cs.forEach((c) => c.postMessage({ type: "precache-done", assets: ASSETS.length, pages: PAGES.length }));
     })()
   );
 });
+
 async function addAll(cache, urls, concurrency) {
   let i = 0;
   const workers = Array.from({ length: concurrency }, async () => {
@@ -48,13 +53,14 @@ async function addAll(cache, urls, concurrency) {
         const res = await fetch(new Request(url, { cache: "reload", credentials: "same-origin" }));
         if (res && (res.ok || res.type === "opaque")) await cache.put(url, res.clone());
       } catch {
-        /*      */
+        /* بعداً هنگام استفاده کش می‌شود */
       }
     }
   });
   await Promise.all(workers);
 }
-/* ----------------  ---------------- */
+
+/* ---------------- فعال‌سازی ---------------- */
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     (async () => {
@@ -69,6 +75,7 @@ self.addEventListener("activate", (e) => {
     })()
   );
 });
+
 function timeoutFetch(req, ms) {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("timeout")), ms);
@@ -84,9 +91,9 @@ function timeoutFetch(req, ms) {
     );
   });
 }
-/* ----------------   ---------------- */
-const DB_NAME = "sek-queue";
 
+/* ---------------- صف آفلاین ---------------- */
+const DB_NAME = "sek-queue";
 function idb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 1);
@@ -141,6 +148,7 @@ async function flushQueue() {
   cs.forEach((c) => c.postMessage({ type: "queue-status", pending: rest.length, sent }));
   return sent;
 }
+
 self.addEventListener("message", (e) => {
   if (e.data === "flush") e.waitUntil(flushQueue());
   if (e.data === "skipWaiting") self.skipWaiting();
@@ -157,8 +165,7 @@ self.addEventListener("message", (e) => {
         const keys = await c.keys();
         const cs = await self.clients.matchAll();
         cs.forEach((x) =>
-          x.postMessage({ type: "cache-status", cached: keys.length, expected: ASSETS.length + PAGES.length + EXTRAS.len
-.length })
+          x.postMessage({ type: "cache-status", cached: keys.length, expected: ASSETS.length + PAGES.length + EXTRAS.length })
         );
       })
     );
@@ -166,15 +173,15 @@ self.addEventListener("message", (e) => {
 self.addEventListener("sync", (e) => {
   if (e.tag === "sek-sync") e.waitUntil(flushQueue());
 });
-/* ----------------    ---------------- */
+
+/* ---------------- کلیک روی نوتیفیکیشن ---------------- */
 self.addEventListener("notificationclick", (event) => {
   const data = event.notification.data || {};
   event.notification.close();
-
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      //         
+      // اگر برنامه باز است، همان پنجره را فوکوس کن
       for (const c of all) {
         c.postMessage({ type: "notification-click", id: data.id });
         if ("focus" in c) {
@@ -187,16 +194,17 @@ self.addEventListener("notificationclick", (event) => {
     })()
   );
 });
-/* ---------------- Web Push (  ) ---------------- */
+
+/* ---------------- Web Push (در صورت پیکربندی) ---------------- */
 self.addEventListener("push", (event) => {
-  let payload = { title: " ", body: "", id: 0, link: "/panel/notifications" };
+  let payload = { title: "اعلان جدید", body: "", id: 0, link: "/panel/notifications" };
   try {
     payload = { ...payload, ...(event.data ? event.data.json() : {}) };
   } catch {
     if (event.data) payload.body = event.data.text();
   }
   event.waitUntil(
-    self.registration.showNotification(` ${payload.title}`, {
+    self.registration.showNotification(`🔔 ${payload.title}`, {
       body: payload.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
@@ -209,13 +217,15 @@ self.addEventListener("push", (event) => {
     })
   );
 });
-/* ----------------   ---------------- */
+
+/* ---------------- راهبرد واکشی ---------------- */
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/api/ping") return;
-  /*  →   */
+
+  /* نوشتن → صف آفلاین */
   if (req.method !== "GET") {
     if (!url.pathname.startsWith("/api/")) return;
     event.respondWith(
@@ -224,7 +234,7 @@ self.addEventListener("fetch", (event) => {
           return await fetch(req.clone());
         } catch {
           if (url.pathname.startsWith("/api/auth")) {
-            return new Response(JSON.stringify({ error: "      ." }), {
+            return new Response(JSON.stringify({ error: "📴 برای ورود، اتصال اینترنت لازم است." }), {
               status: 503,
               headers: { "Content-Type": "application/json; charset=utf-8" },
             });
@@ -245,7 +255,7 @@ self.addEventListener("fetch", (event) => {
               ok: true,
               queued: true,
               offline: true,
-              message: "            .",
+              message: "📴 اینترنت قطع است؛ اطلاعات ذخیره شد و به‌محض اتصال خودکار ارسال می‌شود.",
             }),
             { status: 202, headers: { "Content-Type": "application/json; charset=utf-8" } }
           );
@@ -253,10 +263,10 @@ self.addEventListener("fetch", (event) => {
       })()
     );
     return;
-
   }
-  /*  RSC (  Next) →     
-   *           . */
+
+  /* درخواست‌های RSC (ناوبری داخلی Next) → شبکه با مهلت، سپس کش
+   * بدون این بخش، جابه‌جایی بین صفحات در حالت آفلاین کار نمی‌کند. */
   const isRsc = url.searchParams.has("_rsc") || req.headers.get("RSC") === "1";
   if (isRsc) {
     event.respondWith(
@@ -271,14 +281,15 @@ self.addEventListener("fetch", (event) => {
         } catch {
           const cached = await caches.match(req);
           if (cached) return cached;
-          //  RSC Next       (    )
+          // بدون RSC، Next خودش به ناوبری کامل صفحه برمی‌گردد (که از کش سرو می‌شود)
           return new Response("", { status: 504 });
         }
       })()
     );
     return;
   }
-  /*   Next → -   ( ) */
+
+  /* فایل‌های استاتیک Next → کش-اول و همیشگی (نسخه‌دار هستند) */
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
       (async () => {
@@ -298,7 +309,8 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  /* API →       */
+
+  /* API → شبکه با مهلت کوتاه، سپس کش */
   if (url.pathname.startsWith("/api/")) {
     if (
       url.pathname.startsWith("/api/auth/login") ||
@@ -308,6 +320,7 @@ self.addEventListener("fetch", (event) => {
       url.pathname.startsWith("/api/auth/check-username")
     )
       return;
+
     event.respondWith(
       (async () => {
         try {
@@ -330,56 +343,59 @@ self.addEventListener("fetch", (event) => {
               rows: [],
               logs: [],
               reps: [],
-              error: "    ",
+              error: "ارتباط با سرور برقرار نیست",
             }),
             { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "x-sek-offline": "1" } }
           );
         }
-
       })()
     );
     return;
   }
+
   /* ============================================================
-   *    → «-» (Network First)
+   *  ناوبری صفحات → «شبکه-اول» (Network First)
    *
-   *    HTML        
-   *     .      
-   *             
-   *        (  ).
+   *  چرا؟ اگر HTML کش‌شده را زودتر برگردانیم، کاربر ممکن است نسخه
+   *  قدیمی برنامه را ببیند. پس همیشه اول شبکه امتحان می‌شود؛
+   *  فقط اگر شبکه در دسترس نبود، پوسته اپ از کش برمی‌گردد تا
+   *  برنامه آفلاین هم کامل بالا بیاید (نه صفحه بن‌بست).
    * ============================================================ */
   if (req.mode === "navigate") {
     event.respondWith(
       (async () => {
-        //       
+        // ❶ تلاش برای شبکه با مهلت کوتاه
         try {
           const preload = await event.preloadResponse;
           const res = preload || (await timeoutFetch(new Request(req, { cache: "no-store" }), NAV_TIMEOUT));
           if (res && res.ok) {
             const c = await caches.open(SHELL);
-            c.put(url.pathname, res.clone()); //    
+            c.put(url.pathname, res.clone()); // فقط به‌عنوان پشتیبان آفلاین
             return res;
           }
-          if (res) return res; //    (/)    
+          if (res) return res; // خطای واقعی سرور (۴۰۴/۵۰۰) را همان‌طور نشان بده
         } catch {
-          /*     →    */
+          /* شبکه در دسترس نیست → ادامه به کش */
         }
-        //  :     (   )
+
+        // ❷ آفلاین: همان صفحه از کش (برنامه کامل کار می‌کند)
         const cachedPage =
           (await caches.match(url.pathname, { ignoreSearch: true })) ||
           (await caches.match(req, { ignoreSearch: true }));
         if (cachedPage) return offlineFlagged(cachedPage);
-        //                
+
+        // ❸ اگر آن صفحه کش نشده، پوسته اپ را بده تا مسیریابی سمت کلاینت ادامه یابد
         const shell =
           (await caches.match("/panel")) || (await caches.match("/")) || (await caches.match("/login"));
         if (shell) return offlineFlagged(shell);
-        //   :   
+
+        // ❹ آخرین راه: صفحه راهنمای آفلاین
         return (
           (await caches.match("/offline")) ||
           new Response(
             "<html dir=rtl><meta charset=utf-8><body style='font-family:Tahoma;text-align:center;padding:40px'>" +
-              "<h2>    </h2><p>      .</p>" +
-              "<button onclick='location.reload()' style='padding:10px 24px;border-radius:10px;background:#0f766e;color:#fff;border:0'> </button>" +
+              "<h2>ارتباط با سرور برقرار نیست</h2><p>لطفاً اتصال اینترنت خود را بررسی کنید.</p>" +
+              "<button onclick='location.reload()' style='padding:10px 24px;border-radius:10px;background:#0f766e;color:#fff;border:0'>تلاش مجدد</button>" +
               "</body></html>",
             { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
           )
@@ -388,7 +404,8 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  /*   → - */
+
+  /* سایر منابع → کش-اول */
   event.respondWith(
     (async () => {
       const cached = await caches.match(req);

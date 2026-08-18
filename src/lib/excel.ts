@@ -1,8 +1,7 @@
 /**
  * Lightweight XLS (SpreadsheetML/HTML table) writer.
- *     .xls      Excel  WPS  
- * (        ).
-
+ * فایل خروجی با پسوند .xls ساخته می‌شود و مستقیماً در Excel و WPS باز می‌شود
+ * (بدون نیاز به کتابخانه سنگین، تا برنامه سبک بماند).
  */
 function esc(v: unknown) {
   return String(v ?? "")
@@ -10,11 +9,11 @@ function esc(v: unknown) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
+
 export function buildXls(sheetName: string, rows: (string | number)[][]) {
   const head = rows[0] ?? [];
   const body = rows.slice(1);
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"
->
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
 <head><meta charset="UTF-8" />
 <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
 <x:Name>${esc(sheetName)}</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions>
@@ -30,6 +29,7 @@ td{border:1px solid #cbd5e1;padding:5px;mso-number-format:"\\@"}
     .join("")}</tbody></table></body></html>`;
   return "\uFEFF" + html;
 }
+
 export function xlsResponse(fileName: string, sheetName: string, rows: (string | number)[][]) {
   return new Response(buildXls(sheetName, rows), {
     headers: {

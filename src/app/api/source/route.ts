@@ -1,22 +1,25 @@
 import { getSessionUser } from "@/lib/auth";
 import { createZip, type ZipEntry } from "@/lib/zip";
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
 /**
- *       ZIP ( ).
+ * دانلود کامل سورس پروژه به‌صورت فایل ZIP (فقط مدیر).
  *
- * :          
- * GitHub / GitLab         .
+ * کاربرد: انتقال کدهای به‌روز از سرور به سیستم شما تا در
+ * GitHub / GitLab قرار دهید و روی هر دو سرور منتشر شود.
  *
- * GET /api/source            →   
- * GET /api/source?list=1     →    (JSON)
+ * GET /api/source            → همه فایل‌های پروژه
+ * GET /api/source?list=1     → فقط فهرست فایل‌ها (JSON)
  *
- *  :    «»     
- *  .    import    Turbopack
- *          
- * «Encountered unexpected file in NFT list» .
+ * نکته فنی: ماژول‌های فایل‌سیستم به‌صورت «داینامیک» و فقط در زمان اجرا
+ * بارگذاری می‌شوند. اگر به‌صورت ثابت import شوند، ابزار ردیابی Turbopack
+ * تصور می‌کند کل پروژه وابستگی این مسیر است و هشدار
+ * «Encountered unexpected file in NFT list» می‌دهد.
  */
-/**        */
+
+/** پوشه‌هایی که هرگز در آرشیو قرار نمی‌گیرند */
 const SKIP_DIRS = new Set([
   "node_modules",
   ".next",
@@ -28,9 +31,12 @@ const SKIP_DIRS = new Set([
   ".cache",
   "coverage",
 ]);
-/**          */
+
+/** فایل‌هایی که به دلایل امنیتی یا حجمی حذف می‌شوند */
 const SKIP_FILES = new Set([".env", ".env.local", ".env.production", "package-lock.json"]);
+
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
+
 type FsApi = {
   readFile: (p: string) => Promise<Buffer>;
   readdir: (p: string) => Promise<string[]>;
@@ -38,7 +44,8 @@ type FsApi = {
   join: (...p: string[]) => string;
   root: string;
 };
-/**       */
+
+/** بارگذاری ماژول‌های سیستمی در زمان اجرا */
 async function loadFs(): Promise<FsApi> {
   const fsp = await import("node:fs/promises");
   const nodePath = await import("node:path");
@@ -50,6 +57,7 @@ async function loadFs(): Promise<FsApi> {
     root: process.cwd(),
   };
 }
+
 async function walk(fs: FsApi, dir: string, base = ""): Promise<string[]> {
   const out: string[] = [];
   let items: string[] = [];
@@ -74,59 +82,75 @@ async function walk(fs: FsApi, dir: string, base = ""): Promise<string[]> {
     } else {
       if (SKIP_FILES.has(name)) continue;
       if (st.size > MAX_FILE_BYTES) continue;
-
       out.push(rel);
     }
   }
   return out;
 }
+
 export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user || user.role !== "admin") {
-    return Response.json({ error: "  —  " }, { status: 401 });
+    return Response.json({ error: "دسترسی غیرمجاز — فقط مدیر" }, { status: 401 });
   }
+
   const fs = await loadFs();
   const files = (await walk(fs, fs.root)).sort();
+
   if (new URL(req.url).searchParams.get("list") === "1") {
     return Response.json({ count: files.length, files }, { headers: { "Cache-Control": "no-store" } });
   }
+
   const entries: ZipEntry[] = [];
   for (const rel of files) {
     try {
       entries.push({ path: `namayandeelmi-javad/${rel}`, content: await fs.readFile(fs.join(fs.root, rel)) });
     } catch {
-      /*    —   */
+      /* فایل خوانده نشد — رد می‌شود */
     }
   }
+
   entries.push({
     path: "namayandeelmi-javad/HOW-TO-UPDATE.md",
-    content: `#   
-          (${entries.length} ).
-## 
-1.   ZIP         
-   (    —  node_modules  .next   ).
-2.     :
+    content: `# نحوه به‌روزرسانی مخزن
+
+این آرشیو شامل نسخه کامل و به‌روز سورس برنامه است (${entries.length} فایل).
+
+## مراحل
+
+1. محتویات این ZIP را در پوشه پروژه خود روی سیستم کپی کنید
+   (فایل‌های قدیمی جایگزین شوند — پوشه‌های node_modules و .next را کپی نکنید).
+
+2. در همان پوشه اجرا کنید:
+
 \`\`\`bash
 npm install
-npm run build      #     
+npm run build      # برای اطمینان از سالم بودن
 git add -A
 git status
-git commit -m "  "
+git commit -m "به‌روزرسانی کامل برنامه"
 git push origin main
 \`\`\`
-3.   GitLab  :
+
+3. اگر مخزن GitLab هم دارید:
+
 \`\`\`bash
-git remote add gitlab https://gitlab.com/USER/REPO.git   #   
+git remote add gitlab https://gitlab.com/USER/REPO.git   # فقط بار اول
 git push gitlab main
 \`\`\`
-##  
- \`.env\`     (  ).
-     \`.env.ndcohub.example\`  .
- : ${new Date().toISOString()}
+
+## متغیرهای محیطی
+
+فایل \`.env\` در این آرشیو نیست (به دلایل امنیتی).
+نمونه تنظیمات سرور داخلی در \`.env.ndcohub.example\` قرار دارد.
+
+تاریخ ساخت: ${new Date().toISOString()}
 `,
   });
+
   const zip = createZip(entries);
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+
   return new Response(new Uint8Array(zip), {
     headers: {
       "Content-Type": "application/zip",

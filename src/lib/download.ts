@@ -1,10 +1,11 @@
 "use client";
+
 /**
- *     API.
+ * دانلود امن فایل از API.
  *
- *      <a href>  `x-auth-token`     
- *       « » .     
- * fetch (    )       .
+ * چرا لازم است؟ لینک ساده <a href> هدر `x-auth-token` را حمل نمی‌کند و اگر
+ * کوکی هم در دسترس نباشد، سرور «دسترسی غیرمجاز» می‌دهد. این تابع فایل را با
+ * fetch (که توکن را ضمیمه می‌کند) می‌گیرد و سپس دانلود را آغاز می‌کند.
  */
 export async function downloadFile(path: string, fallbackName = "export.xls"): Promise<string> {
   try {
@@ -12,16 +13,17 @@ export async function downloadFile(path: string, fallbackName = "export.xls"): P
     if (!res.ok) {
       const msg = await res
         .json()
-
         .then((d) => d?.error)
         .catch(() => null);
-      return ` ${msg ?? ` ${res.status}   `}`;
+      return `✖ ${msg ?? `خطای ${res.status} در دریافت فایل`}`;
     }
-    //     Content-Disposition
+
+    // نام فایل از هدر Content-Disposition
     let name = fallbackName;
     const cd = res.headers.get("content-disposition") ?? "";
     const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
     if (m) name = decodeURIComponent(m[1]);
+
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -31,8 +33,8 @@ export async function downloadFile(path: string, fallbackName = "export.xls"): P
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return "   ";
+    return "✅ فایل دانلود شد";
   } catch (err) {
-    return ` ${err instanceof Error ? err.message : "  "}`;
+    return `✖ ${err instanceof Error ? err.message : "دانلود ناموفق بود"}`;
   }
 }

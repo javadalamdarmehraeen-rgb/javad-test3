@@ -14,8 +14,10 @@ import {
   SUPERVISOR_DEFAULT_PERMISSIONS,
 } from "./defaults";
 import { settings } from "@/db/schema";
+
 let done = false;
 let running: Promise<void> | null = null;
+
 async function migrate() {
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS users (
@@ -32,10 +34,8 @@ async function migrate() {
       device_info varchar(200) NOT NULL DEFAULT '',
       device_bound_at timestamptz,
       sim_mode varchar(12) NOT NULL DEFAULT 'device',
-      permissions jsonb NOT NULL DEFAULT '["dashboard","pharmacy","doctor","order","trip","home","leave","options","repo
-rts"]'::jsonb,
+      permissions jsonb NOT NULL DEFAULT '["dashboard","pharmacy","doctor","order","trip","home","leave","options","reports"]'::jsonb,
       last_seen_at timestamptz,
-
       created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
@@ -121,10 +121,9 @@ rts"]'::jsonb,
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS homes (
       id serial PRIMARY KEY,
-
       user_id integer NOT NULL,
       rep_name varchar(160) NOT NULL,
-      title varchar(160) NOT NULL DEFAULT '',
+      title varchar(160) NOT NULL DEFAULT 'منزل',
       address text NOT NULL DEFAULT '',
       lat double precision NOT NULL,
       lng double precision NOT NULL,
@@ -137,7 +136,7 @@ rts"]'::jsonb,
       id serial PRIMARY KEY,
       user_id integer NOT NULL,
       rep_name varchar(160) NOT NULL,
-      kind varchar(30) NOT NULL DEFAULT '',
+      kind varchar(30) NOT NULL DEFAULT 'روزانه',
       from_date varchar(12) NOT NULL,
       to_date varchar(12) NOT NULL,
       days integer NOT NULL DEFAULT 1,
@@ -207,7 +206,6 @@ rts"]'::jsonb,
       api_url text NOT NULL DEFAULT '',
       enabled boolean NOT NULL DEFAULT true,
       last_status text NOT NULL DEFAULT '',
-
       last_ok_at timestamptz,
       last_error_at timestamptz,
       sort_order integer NOT NULL DEFAULT 0,
@@ -235,6 +233,7 @@ rts"]'::jsonb,
       created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS notifications (
       id serial PRIMARY KEY,
@@ -292,7 +291,6 @@ rts"]'::jsonb,
     );
   `);
   await db.execute(sql`
-
     CREATE TABLE IF NOT EXISTS otp_codes (
       id serial PRIMARY KEY,
       user_id integer NOT NULL,
@@ -324,6 +322,7 @@ rts"]'::jsonb,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+
   // ---- incremental columns for databases created by older versions ----
   const alters = [
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_plain varchar(120) NOT NULL DEFAULT ''`,
@@ -377,7 +376,6 @@ rts"]'::jsonb,
     `ALTER TABLE leaves ALTER COLUMN supervisor_note TYPE text`,
     `ALTER TABLE leaves ALTER COLUMN manager_note TYPE text`,
   ];
-
   for (const a of alters) {
     try {
       await db.execute(sql.raw(a));
@@ -385,6 +383,7 @@ rts"]'::jsonb,
       /* ignore */
     }
   }
+
   await db.execute(sql`CREATE INDEX IF NOT EXISTS trip_points_trip_idx ON trip_points (trip_id)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS pharmacies_user_idx ON pharmacies (user_id)`);
@@ -420,19 +419,23 @@ rts"]'::jsonb,
       created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+
   await addSyncColumns();
+
   await db.execute(sql`CREATE INDEX IF NOT EXISTS notif_user_idx ON notifications (to_user_id)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS attach_owner_idx ON attachments (owner_type, owner_id)`);
 }
+
 /**
- *    (uid / updated_at / origin)    
- *      updated_at   UPDATE.
+ * افزودن ستون‌های همگام‌سازی (uid / updated_at / origin) به همه جدول‌های داده
+ * به‌همراه تریگر خودکار برای به‌روزرسانی updated_at در هر UPDATE.
  */
 async function addSyncColumns() {
   const node = nodeName();
-  //    —   UPDATE    
-  //         
-  // (   « »        )
+
+  // تابع تریگر مشترک — در هر UPDATE زمان را تازه می‌کند
+  // هنگام اعمال داده‌های همگام‌سازی، زمان اصلی رکورد حفظ می‌شود
+  // (وگرنه رکورد دوباره «تغییر یافته» تلقی شده و بین دو سرور پینگ‌پنگ می‌شود)
   await db.execute(sql`
     CREATE OR REPLACE FUNCTION sek_touch_updated_at() RETURNS trigger AS $$
     BEGIN
@@ -446,6 +449,7 @@ async function addSyncColumns() {
     END;
     $$ LANGUAGE plpgsql;
   `);
+
   for (const t of SYNC_TABLES) {
     try {
       await db.execute(sql.raw(`ALTER TABLE ${t.name} ADD COLUMN IF NOT EXISTS uid varchar(40)`));
@@ -455,9 +459,8 @@ async function addSyncColumns() {
       await db.execute(
         sql.raw(`ALTER TABLE ${t.name} ADD COLUMN IF NOT EXISTS origin varchar(20) NOT NULL DEFAULT '${node}'`),
       );
-      //   uid  
+      // پر کردن uid رکوردهای قدیمی
       await db.execute(
-
         sql.raw(`UPDATE ${t.name} SET uid = gen_random_uuid()::text WHERE uid IS NULL OR uid = ''`),
       );
       await db.execute(
@@ -477,10 +480,11 @@ async function addSyncColumns() {
         ),
       );
     } catch (err) {
-      console.warn(`      ${t.name} :`, err instanceof Error ? err.message : err);
+      console.warn(`⚠️  افزودن ستون‌های همگام‌سازی به ${t.name} ناموفق:`, err instanceof Error ? err.message : err);
     }
   }
 }
+
 async function seed() {
   const admin = await db.select().from(users).where(eq(users.role, "admin")).limit(1);
   if (admin.length === 0) {
@@ -490,7 +494,7 @@ async function seed() {
         username: "admin",
         passwordHash: hashPassword(adminPass),
         passwordPlain: adminPass,
-        fullName: " ",
+        fullName: "مدیر سیستم",
         phone: process.env.ADMIN_PHONE || "09120000000",
         role: "admin",
         permissions: ALL_PERMISSION_KEYS,
@@ -499,7 +503,7 @@ async function seed() {
         username: "sarparast",
         passwordHash: hashPassword("sar1234"),
         passwordPlain: "sar1234",
-        fullName: " ",
+        fullName: "سرپرست فروش",
         phone: "09122222222",
         role: "supervisor",
         permissions: SUPERVISOR_DEFAULT_PERMISSIONS,
@@ -508,7 +512,7 @@ async function seed() {
         username: "rep1",
         passwordHash: hashPassword("rep1234"),
         passwordPlain: "rep1234",
-        fullName: "  ",
+        fullName: "نماینده علمی نمونه",
         phone: "09121111111",
         role: "rep",
         permissions: REP_DEFAULT_PERMISSIONS,
@@ -518,13 +522,13 @@ async function seed() {
   const rl = await db.select().from(roles).limit(1);
   if (rl.length === 0) {
     await db.insert(roles).values([
-      { key: "admin", label: " ", base: "admin", permissions: ALL_PERMISSION_KEYS, builtin: true },
-      { key: "supervisor", label: "", base: "supervisor", permissions: SUPERVISOR_DEFAULT_PERMISSIONS, builtin: tr
-ue },
-      { key: "rep", label: " ", base: "rep", permissions: REP_DEFAULT_PERMISSIONS, builtin: true },
-      { key: "sales", label: " ", base: "rep", permissions: REP_DEFAULT_PERMISSIONS, builtin: false },
+      { key: "admin", label: "مدیر سیستم", base: "admin", permissions: ALL_PERMISSION_KEYS, builtin: true },
+      { key: "supervisor", label: "سرپرست", base: "supervisor", permissions: SUPERVISOR_DEFAULT_PERMISSIONS, builtin: true },
+      { key: "rep", label: "نماینده علمی", base: "rep", permissions: REP_DEFAULT_PERMISSIONS, builtin: true },
+      { key: "sales", label: "کارشناس فروش", base: "rep", permissions: REP_DEFAULT_PERMISSIONS, builtin: false },
     ]);
   }
+
   const st = await db.select().from(settings).limit(1);
   if (st.length === 0) {
     await db.insert(settings).values([
@@ -541,7 +545,6 @@ ue },
         value: {
           bale: process.env.BALE_BOT_TOKEN || "1199464939:uhHpJVtcy__qdtFfN7iuzr4AH7bZBKPG85A",
           telegram: process.env.TELEGRAM_BOT_TOKEN || "",
-
           eitaa: process.env.EITAA_TOKEN || "",
           whatsapp: process.env.WHATSAPP_TOKEN || "",
         },
@@ -555,7 +558,7 @@ ue },
       { key: "fields.orders", value: DEFAULT_FORM_FIELDS.orders },
     ]);
   }
-  //       (  )
+  // مدیر همیشه دسترسی کامل داشته باشد (ترمیم دیتابیس‌های قدیمی)
   try {
     await db.execute(sql`
       UPDATE users SET permissions = ${JSON.stringify(ALL_PERMISSION_KEYS)}::jsonb
@@ -568,10 +571,11 @@ ue },
   } catch {
     /* ignore */
   }
-  // ----      (   ) ----
-  const current = await db.select({ category: options.category, value: options.value, parent: options.parent }).from(opt
-ions);
+
+  // ---- درج داده‌های پایه به‌صورت افزایشی (حتی روی دیتابیس‌های موجود) ----
+  const current = await db.select({ category: options.category, value: options.value, parent: options.parent }).from(options);
   const seen = new Set(current.map((r) => `${r.category}|${r.value}|${r.parent ?? ""}`));
+
   const wanted: { category: string; value: string; parent: string }[] = [];
   for (const v of DEFAULT_SPECIALTIES) wanted.push({ category: "specialty", value: v, parent: "" });
   for (const p of PROVINCES) {
@@ -581,30 +585,33 @@ ions);
       for (const r of REGIONS[c] ?? []) wanted.push({ category: "region", value: r, parent: c });
     }
   }
-  if (!seen.has("distributor| |")) wanted.push({ category: "distributor", value: " ", parent: "" });
-  if (!seen.has("distributor| |")) wanted.push({ category: "distributor", value: " ", parent: "" });
-  if (!seen.has("visitor| |")) wanted.push({ category: "visitor", value: " ", parent: "" });
+  if (!seen.has("distributor|پخش سراسری|")) wanted.push({ category: "distributor", value: "پخش سراسری", parent: "" });
+  if (!seen.has("distributor|پخش هجرت|")) wanted.push({ category: "distributor", value: "پخش هجرت", parent: "" });
+  if (!seen.has("visitor|ویزیتور ۱|")) wanted.push({ category: "visitor", value: "ویزیتور ۱", parent: "" });
+
   const missing = wanted.filter((w) => !seen.has(`${w.category}|${w.value}|${w.parent}`));
   if (missing.length > 0) {
     for (let i = 0; i < missing.length; i += 300) {
       await db.insert(options).values(missing.slice(i, i + 300));
     }
-    console.log(` ${missing.length}   (///)    `);
+    console.log(`✅ ${missing.length} مقدار پایه (استان/شهر/منطقه/تخصص) به لیست‌ها اضافه شد`);
   }
-  //            
-  //     (   )  .
+
+  // استان‌های قدیمی بدون شهر که با نسخه‌های قبلی ثبت شده‌اند پاک نمی‌شوند،
+  // اما شهرهای بدون والد (داده ناقص نسخه قبل) اصلاح می‌شوند.
   try {
     await db.execute(sql`DELETE FROM options WHERE category IN ('city','region') AND (parent IS NULL OR parent = '')`);
   } catch {
     /* ignore */
   }
 }
+
 export async function ensureSeed() {
   if (done) return;
   if (running) return running;
   running = (async () => {
     try {
-      //        —  Neon       
+      // مهاجرت و داده اولیه با تلاش مجدد — روی Neon سرد ممکن است اولین اتصال شکست بخورد
       await dbRetry(() => migrate(), "bootstrap:migrate");
       await dbRetry(() => seed(), "bootstrap:seed");
       done = true;

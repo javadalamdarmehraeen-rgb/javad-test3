@@ -1,10 +1,12 @@
 "use client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, SectionTitle } from "@/components/ui";
 import TargetPanel from "@/components/screens/TargetPanel";
 import { JALALI_MONTHS, toPersianDigits } from "@/lib/jalali";
 import { DEFAULT_PRODUCTS, type ProductConfig } from "@/lib/defaults";
 import { downloadFile } from "@/lib/download";
+
 type Row = {
   period: string;
   repName: string;
@@ -15,6 +17,7 @@ type Row = {
   bonus: number;
   trips: number;
 };
+
 export default function ReportScreen({ compact = false }: { compact?: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [byRep, setByRep] = useState<
@@ -24,6 +27,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
   const [products, setProducts] = useState<ProductConfig[]>(DEFAULT_PRODUCTS);
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
+
   const load = useCallback(async () => {
     const res = await fetch("/api/reports", { cache: "no-store" });
     if (res.ok) {
@@ -32,6 +36,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
       setByRep(d.productByRep ?? []);
     }
   }, []);
+
   useEffect(() => {
     load();
     fetch("/api/settings?key=products", { cache: "no-store" })
@@ -42,7 +47,9 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
       })
       .catch(() => undefined);
   }, [load]);
+
   const years = useMemo(() => [...new Set(rows.map((r) => r.period.slice(0, 4)))].sort().reverse(), [rows]);
+
   const filtered = useMemo(
     () =>
       rows.filter(
@@ -50,6 +57,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
       ),
     [rows, year, month],
   );
+
   const sum = filtered.reduce(
     (a, r) => ({
       pharmacies: a.pharmacies + r.pharmacies,
@@ -61,6 +69,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
     }),
     { pharmacies: 0, doctors: 0, orders: 0, units: 0, bonus: 0, trips: 0 },
   );
+
   const reps = useMemo(() => [...new Set(byRep.map((r) => r.repName))].sort(), [byRep]);
 
   const byRepFiltered = useMemo(
@@ -73,14 +82,18 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
       ),
     [byRep, year, month, rep],
   );
+
   const monthName = (p: string) => {
     const m = Number(p.slice(5, 7));
     return `${JALALI_MONTHS[m - 1] ?? ""} ${toPersianDigits(p.slice(0, 4))}`;
   };
+
   return (
     <div className="space-y-4">
-      {!compact ? <SectionTitle icon="">      </SectionTitle> : null}
+      {!compact ? <SectionTitle icon="📈">گزارش عملکرد به تفکیک ماه و سال</SectionTitle> : null}
+
       <TargetPanel />
+
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <select
@@ -88,7 +101,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
             onChange={(e) => setYear(e.target.value)}
             className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value=""> </option>
+            <option value="">همه سال‌ها</option>
             {years.map((y) => (
               <option key={y} value={y}>
                 {toPersianDigits(y)}
@@ -100,7 +113,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
             onChange={(e) => setMonth(e.target.value)}
             className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value=""> </option>
+            <option value="">همه ماه‌ها</option>
             {JALALI_MONTHS.map((m, i) => (
               <option key={m} value={String(i + 1)}>
                 {m}
@@ -117,17 +130,18 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
             }
             className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
           >
-                
+            ⬇️ اکسل سفارشات این دوره
           </button>
         </div>
+
         <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {[
-            ["", sum.pharmacies, ""],
-            ["", sum.doctors, ""],
-            ["", sum.orders, ""],
-            [" ", sum.units, ""],
-            [" ", sum.bonus, ""],
-            [" ", sum.trips, ""],
+            ["داروخانه", sum.pharmacies, "🏥"],
+            ["پزشک", sum.doctors, "🩺"],
+            ["سفارش", sum.orders, "🧾"],
+            ["تعداد کل", sum.units, "📦"],
+            ["جایزه کل", sum.bonus, "🎁"],
+            ["سفر ویزیت", sum.trips, "🗺️"],
           ].map(([l, v, i]) => (
             <div key={String(l)} className="rounded-xl bg-slate-50 p-3 text-center ring-1 ring-slate-200">
               <div className="text-lg">{i as string}</div>
@@ -136,19 +150,19 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
             </div>
           ))}
         </div>
+
         <div className="scroll-x">
           <table className="w-full min-w-[680px] text-right text-xs sm:text-sm">
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="px-2 py-2"></th>
-
-                <th className="px-2 py-2"> </th>
-                <th className="px-2 py-2"></th>
-                <th className="px-2 py-2"></th>
-                <th className="px-2 py-2"></th>
-                <th className="px-2 py-2"> </th>
-                <th className="px-2 py-2"></th>
-                <th className="px-2 py-2"> </th>
+                <th className="px-2 py-2">ماه</th>
+                <th className="px-2 py-2">نام نماینده</th>
+                <th className="px-2 py-2">داروخانه</th>
+                <th className="px-2 py-2">پزشک</th>
+                <th className="px-2 py-2">سفارش</th>
+                <th className="px-2 py-2">تعداد اقلام</th>
+                <th className="px-2 py-2">جایزه</th>
+                <th className="px-2 py-2">سفر ویزیت</th>
               </tr>
             </thead>
             <tbody>
@@ -167,7 +181,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-slate-400">
-                         
+                    داده‌ای برای این دوره وجود ندارد
                   </td>
                 </tr>
               ) : null}
@@ -175,16 +189,17 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
           </table>
         </div>
       </Card>
+
       {!compact ? (
         <Card>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-slate-700">   —      </h3>
+            <h3 className="text-sm font-bold text-slate-700">فروش هر قلم — به تفکیک ماه، سال و نماینده</h3>
             <select
               value={rep}
               onChange={(e) => setRep(e.target.value)}
               className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
             >
-              <option value=""> </option>
+              <option value="">همه نمایندگان</option>
               {reps.map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -192,19 +207,20 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
               ))}
             </select>
           </div>
+
           <div className="scroll-x">
             <table className="w-full min-w-[760px] text-right text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-600">
-                  <th className="px-2 py-2">  </th>
-                  <th className="px-2 py-2"> </th>
+                  <th className="px-2 py-2">ماه و سال</th>
+                  <th className="px-2 py-2">نام نماینده</th>
                   {products.map((p) => (
                     <th key={p.key} className="px-2 py-2 text-center">
                       {p.label}
-                      <div className="text-[9px] font-normal text-slate-400"> / </div>
+                      <div className="text-[9px] font-normal text-slate-400">تعداد / جایزه</div>
                     </th>
                   ))}
-                  <th className="px-2 py-2 text-center"></th>
+                  <th className="px-2 py-2 text-center">جمع</th>
                 </tr>
               </thead>
               <tbody>
@@ -225,17 +241,16 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
                     </tr>
                   );
                 })}
-
                 {byRepFiltered.length === 0 ? (
                   <tr>
                     <td colSpan={products.length + 3} className="py-6 text-center text-slate-400">
-                            
+                      سفارشی در این دوره ثبت نشده است
                     </td>
                   </tr>
                 ) : (
                   <tr className="bg-teal-50 font-black text-teal-800">
                     <td className="px-2 py-2" colSpan={2}>
-                        
+                      جمع کل دوره
                     </td>
                     {products.map((p) => (
                       <td key={p.key} className="px-2 py-2 text-center">
@@ -260,7 +275,7 @@ export default function ReportScreen({ compact = false }: { compact?: boolean })
             </table>
           </div>
           <p className="mt-2 text-[11px] text-slate-400">
-                 « »    « » .
+            در هر خانه، عدد اول «تعداد فروش» و عدد سبز «تعداد جایزه» است.
           </p>
         </Card>
       ) : null}

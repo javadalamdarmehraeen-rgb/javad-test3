@@ -4,7 +4,9 @@ import { getSessionUser } from "@/lib/auth";
 import { bonusKeyOf } from "@/lib/defaults";
 import { getProducts } from "@/lib/settings-server";
 import { eq, SQL } from "drizzle-orm";
+
 export const dynamic = "force-dynamic";
+
 export type MonthlyRow = {
   period: string; // 1405/03
   repName: string;
@@ -15,17 +17,20 @@ export type MonthlyRow = {
   bonus: number;
   trips: number;
 };
+
 export async function GET(req: Request) {
   const user = await getSessionUser();
-  if (!user) return Response.json({ error: " " }, { status: 401 });
+  if (!user) return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const url = new URL(req.url);
   const isAdmin = user.role === "admin" || user.role === "supervisor";
   const repFilter = url.searchParams.get("userId");
   const scopeId = isAdmin ? (repFilter ? Number(repFilter) : null) : user.id;
+
   const wP: SQL | undefined = scopeId ? eq(pharmacies.userId, scopeId) : undefined;
   const wD: SQL | undefined = scopeId ? eq(doctors.userId, scopeId) : undefined;
   const wO: SQL | undefined = scopeId ? eq(orders.userId, scopeId) : undefined;
   const wT: SQL | undefined = scopeId ? eq(trips.userId, scopeId) : undefined;
+
   const PRODUCTS = await getProducts();
   const [ph, dr, or, tr] = await dbRetry(() => Promise.all([
     db
@@ -41,6 +46,7 @@ export async function GET(req: Request) {
       .limit(5000),
     db.select({ d: trips.dateShamsi, rep: trips.repName }).from(trips).where(wT).limit(5000),
   ]), "reports:load");
+
   const map = new Map<string, MonthlyRow>();
   const key = (d: string, rep: string) => `${d.slice(0, 7)}|${rep}`;
   const get = (d: string, rep: string) => {
@@ -61,6 +67,7 @@ export async function GET(req: Request) {
     }
     return row;
   };
+
   for (const r of ph) get(r.d, r.rep).pharmacies++;
   for (const r of dr) get(r.d, r.rep).doctors++;
   for (const r of tr) get(r.d, r.rep).trips++;
@@ -72,11 +79,12 @@ export async function GET(req: Request) {
       row.bonus += Number(r.items?.[bonusKeyOf(p.key)] ?? 0);
     }
   }
-  const rows = [...map.values()].sort((a, b) =>
 
+  const rows = [...map.values()].sort((a, b) =>
     a.period === b.period ? a.repName.localeCompare(b.repName) : b.period.localeCompare(a.period),
   );
-  //   :     
+
+  // فروش هر قلم: به تفکیک ماه و نماینده
   const productTotals: Record<string, Record<string, number>> = {};
   const productByRep: {
     period: string;
@@ -85,6 +93,7 @@ export async function GET(req: Request) {
     bonuses: Record<string, number>;
   }[] = [];
   const idx = new Map<string, number>();
+
   for (const r of or) {
     const per = r.d.slice(0, 7);
     productTotals[per] ??= {};
@@ -106,5 +115,6 @@ export async function GET(req: Request) {
   productByRep.sort((a, b) =>
     a.period === b.period ? a.repName.localeCompare(b.repName) : b.period.localeCompare(a.period),
   );
+
   return Response.json({ rows, productTotals, productByRep });
 }

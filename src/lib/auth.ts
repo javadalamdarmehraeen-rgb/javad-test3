@@ -3,27 +3,31 @@ import { cookies, headers } from "next/headers";
 import { db, dbRetry } from "@/db";
 import { roles, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
+
 const SECRET = process.env.APP_SECRET || "sabt-etelaat-kol-default-secret-key";
 export const SESSION_COOKIE = "sek_session";
 export const AUTH_HEADER = "x-auth-token";
+
 export type SessionUser = {
   id: number;
   username: string;
   fullName: string;
-  /**      */
+  /** نقش پایه برای کنترل دسترسی */
   role: "admin" | "supervisor" | "rep";
-  /**    (     sales) */
+  /** کلید سمت سازمانی (ممکن است سفارشی باشد مثل sales) */
   roleKey: string;
   roleLabel: string;
   phone: string;
   requirePhone: boolean;
   permissions: string[];
 };
+
 export function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const hash = scryptSync(password, salt, 32).toString("hex");
   return `${salt}:${hash}`;
 }
+
 export function verifyPassword(password: string, stored: string) {
   const [salt, hash] = stored.split(":");
   if (!salt || !hash) return false;
@@ -32,13 +36,16 @@ export function verifyPassword(password: string, stored: string) {
   if (candidate.length !== original.length) return false;
   return timingSafeEqual(candidate, original);
 }
+
 function sign(payload: string) {
   return createHmac("sha256", SECRET).update(payload).digest("base64url");
 }
+
 export function createToken(userId: number) {
   const payload = Buffer.from(JSON.stringify({ id: userId, iat: Date.now() })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
+
 export function readToken(token: string | undefined | null): number | null {
   if (!token) return null;
   const [payload, signature] = token.split(".");
@@ -51,6 +58,7 @@ export function readToken(token: string | undefined | null): number | null {
     return null;
   }
 }
+
 export async function userFromId(id: number): Promise<SessionUser | null> {
   let rows: (typeof users.$inferSelect)[] = [];
   try {
@@ -61,15 +69,15 @@ export async function userFromId(id: number): Promise<SessionUser | null> {
   }
   const u = rows[0];
   if (!u || !u.active) return null;
-  //            roles  
+
+  // نقش می‌تواند یک سمت سفارشی باشد؛ نقش پایه آن از جدول roles خوانده می‌شود
   let base: "admin" | "supervisor" | "rep" =
     u.role === "admin" ? "admin" : u.role === "supervisor" ? "supervisor" : "rep";
-  let roleLabel = base === "admin" ? " " : base === "supervisor" ? "" : " ";
+  let roleLabel = base === "admin" ? "مدیر سیستم" : base === "supervisor" ? "سرپرست" : "نماینده علمی";
   if (!["admin", "supervisor", "rep"].includes(u.role)) {
     try {
       const r = (await dbRetry(() => db.select().from(roles).where(eq(roles.key, u.role)).limit(1), "session:role"))[0];
       if (r) {
-
         base = r.base === "admin" ? "admin" : r.base === "supervisor" ? "supervisor" : "rep";
         roleLabel = r.label;
       }
@@ -77,6 +85,7 @@ export async function userFromId(id: number): Promise<SessionUser | null> {
       /* ignore */
     }
   }
+
   return {
     id: u.id,
     username: u.username,
@@ -89,9 +98,10 @@ export async function userFromId(id: number): Promise<SessionUser | null> {
     permissions: Array.isArray(u.permissions) ? u.permissions : [],
   };
 }
+
 /**
- *     `x-auth-token`   (    )
- *       ( «   »).
+ * توکن ابتدا از هدر `x-auth-token` خوانده می‌شود (نشست مخصوص همان تب مرورگر)
+ * و در صورت نبود، از کوکی (حالت «مرا به خاطر بسپار»).
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const h = await headers();
@@ -102,11 +112,13 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!cookieId) return null;
   return userFromId(cookieId);
 }
+
 export function can(user: SessionUser | null, perm: string) {
   if (!user) return false;
   if (user.role === "admin") return true;
   return user.permissions.includes(perm);
 }
+
 export function unauthorized() {
-  return Response.json({ error: " " }, { status: 401 });
+  return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
 }

@@ -1,10 +1,11 @@
 import { db } from "@/db";
 import { roles, users } from "@/db/schema";
 import { ensureSeed } from "@/lib/bootstrap";
-
 import { eq } from "drizzle-orm";
+
 export const dynamic = "force-dynamic";
-/**                 */
+
+/** بررسی می‌کند نام کاربری در کدام تب باید وارد شود و آیا شماره همراه لازم است */
 export async function POST(req: Request) {
   await ensureSeed();
   const b = await req.json().catch(() => ({}));
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     base = r?.base ?? "rep";
   }
   const digits = String(u.phone ?? "").replace(/\D/g, "");
-  //                
+  // فقط نقاب شماره برگردانده می‌شود تا کاربر مغایرت را در لحظه ببیند بدون افشای شماره کامل
   const phoneMask = digits.length >= 8 ? `${digits.slice(0, 4)}***${digits.slice(-4)}` : "";
   return Response.json({
     exists: true,

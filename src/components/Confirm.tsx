@@ -1,5 +1,7 @@
 "use client";
+
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+
 type Opts = {
   title: string;
   message?: string;
@@ -7,22 +9,29 @@ type Opts = {
   cancelText?: string;
   danger?: boolean;
 };
+
 type Ctx = (o: Opts) => Promise<boolean>;
+
 const ConfirmCtx = createContext<Ctx>(async () => true);
-/**  : `const confirm = useConfirm(); if (!(await confirm({title:'...'}))) return;` */
+
+/** هوک تاییدیه: `const confirm = useConfirm(); if (!(await confirm({title:'...'}))) return;` */
 export function useConfirm() {
   return useContext(ConfirmCtx);
 }
+
 export default function ConfirmProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<(Opts & { resolve: (v: boolean) => void }) | null>(null);
+
   const confirm = useCallback<Ctx>(
     (o) => new Promise<boolean>((resolve) => setState({ ...o, resolve })),
     [],
   );
+
   const close = (v: boolean) => {
     state?.resolve(v);
     setState(null);
   };
+
   return (
     <ConfirmCtx.Provider value={confirm}>
       {children}
@@ -36,7 +45,7 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-2 flex items-start gap-3">
-              <span className={`text-2xl ${state.danger ? "" : ""}`}>{state.danger ? "" : ""}</span>
+              <span className={`text-2xl ${state.danger ? "" : ""}`}>{state.danger ? "⚠️" : "❓"}</span>
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-black text-slate-800">{state.title}</h3>
                 {state.message ? (
@@ -51,15 +60,13 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
                   state.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-600 hover:bg-teal-700"
                 }`}
               >
-                {state.confirmText ?? ""}
+                {state.confirmText ?? "تایید"}
               </button>
               <button
-
                 onClick={() => close(false)}
-                className="flex-1 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 ring-1 ring-slate-300
- hover:bg-slate-50"
+                className="flex-1 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
               >
-                {state.cancelText ?? ""}
+                {state.cancelText ?? "انصراف"}
               </button>
             </div>
           </div>

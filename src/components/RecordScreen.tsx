@@ -1,4 +1,5 @@
 "use client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamicImport from "next/dynamic";
 import JalaliDateInput from "./JalaliDateInput";
@@ -21,8 +22,11 @@ import { isValidJalali, tehranDateTime, toPersianDigits, todayJalali } from "@/l
 import { useConfirm } from "@/components/Confirm";
 import { useLive } from "@/lib/useLive";
 import { downloadFile } from "@/lib/download";
+
 const MapBox = dynamicImport(() => import("./MapBox"), { ssr: false });
+
 export type RecordType = "pharmacies" | "doctors" | "orders";
+
 export type Row = {
   id: number;
   repName: string;
@@ -55,7 +59,9 @@ export type Row = {
   sendStatus?: string;
   createdAt?: string;
 };
+
 type Form = Record<string, string> & { items?: never };
+
 type DupRow = {
   id: number;
   name: string;
@@ -69,7 +75,6 @@ type DupRow = {
   managerPhone?: string;
   address?: string;
   lat?: number | null;
-
   lng?: number | null;
   accuracy?: number | null;
   isPercent?: boolean;
@@ -78,6 +83,7 @@ type DupRow = {
   dateShamsi: string;
   mine: boolean;
 };
+
 type OrderHistory = {
   orderCount: number;
   lastDate: string;
@@ -87,6 +93,7 @@ type OrderHistory = {
   items: { key: string; label: string; qty: number; bonus: number }[];
   recent: { id: number; dateShamsi: string; repName: string; units: number }[];
 };
+
 type TargetRow = {
   productKey: string;
   productLabel: string;
@@ -95,6 +102,7 @@ type TargetRow = {
   remaining: number;
   percent: number;
 };
+
 const emptyForm = (): Record<string, string> => ({
   dateShamsi: todayJalali(),
   province: "",
@@ -115,12 +123,15 @@ const emptyForm = (): Record<string, string> => ({
   visitor: "",
   notes: "",
 });
+
 const TITLES: Record<RecordType, { title: string; icon: string; nameLabel: string }> = {
-  pharmacies: { title: "  ", icon: "", nameLabel: " " },
-  doctors: { title: "  ", icon: "", nameLabel: " " },
-  orders: { title: "  ", icon: "", nameLabel: " " },
+  pharmacies: { title: "ثبت اطلاعات داروخانه", icon: "🏥", nameLabel: "نام داروخانه" },
+  doctors: { title: "ثبت اطلاعات پزشک", icon: "🩺", nameLabel: "نام پزشک" },
+  orders: { title: "ثبت سفارشات داروخانه", icon: "🧾", nameLabel: "نام داروخانه" },
 };
+
 const PAGE = 25;
+
 export default function RecordScreen({ type, isAdmin = false }: { type: RecordType; isAdmin?: boolean }) {
   const meta = TITLES[type];
   const [tab, setTab] = useState<"form" | "list">(isAdmin ? "list" : "form");
@@ -149,16 +160,18 @@ export default function RecordScreen({ type, isAdmin = false }: { type: RecordTy
   const [targets, setTargets] = useState<TargetRow[]>([]);
   const [editRow, setEditRow] = useState<Row | null>(null);
   const [editDraft, setEditDraft] = useState<Record<string, string>>({});
-
   const [editItems, setEditItems] = useState<Record<string, number>>({});
   const [columns, setColumns] = useState<ColumnConfig[]>(DEFAULT_COLUMNS[type]);
   const [formFields, setFormFields] = useState<FormFieldConfig[]>(DEFAULT_FORM_FIELDS[type]);
+
   const confirm = useConfirm();
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
   const loadRows = useCallback(async () => {
     const res = await fetch(`/api/records/${type}`, { cache: "no-store" });
     if (res.ok) setRows((await res.json()).rows ?? []);
   }, [type]);
+
   const loadOptions = useCallback(async () => {
     const res = await fetch("/api/options", { cache: "no-store" });
     if (!res.ok) return;
@@ -174,75 +187,81 @@ export default function RecordScreen({ type, isAdmin = false }: { type: RecordTy
     setOpts(grouped);
     setOptTree(tree);
   }, []);
+
   const loadSettings = useCallback(async () => {
     const res = await fetch("/api/settings", { cache: "no-store" });
     if (!res.ok) return;
     const d = await res.json();
     const v = d.values ?? {};
     setProducts((v.products as ProductConfig[])?.filter((p) => p.enabled) ?? DEFAULT_PRODUCTS);
+
     /**
-     *     .
-     *          
-     *     ( «»)    
-     *          .
+     * ادغام ستون‌های ذخیره‌شده با پیش‌فرض‌ها.
+     * چرا لازم است؟ تنظیمات ستون‌ها یک‌بار در دیتابیس ذخیره می‌شود؛
+     * اگر بعداً ستون جدیدی (مثل «عملیات») به برنامه اضافه شود،
+     * در نسخه ذخیره‌شده وجود ندارد و هرگز نمایش داده نمی‌شد.
      */
     const stored = v[`columns.${type}`] as ColumnConfig[] | undefined;
     const defaults = DEFAULT_COLUMNS[type];
     if (Array.isArray(stored) && stored.length) {
       const have = new Set(stored.map((c) => c.key));
-      //          
-      //         .
+      // فقط ستون حیاتی عملیات در نسخه‌های قدیمی خودکار اضافه می‌شود؛
+      // حذف عمدی سایر ستون‌ها توسط مدیر محترم شمرده می‌شود.
       const mandatory = defaults.filter((c) => c.key === "actions" && !have.has(c.key));
       setColumns([...stored, ...mandatory]);
     } else {
       setColumns(defaults);
     }
+
     const storedFields = v[`fields.${type}`] as FormFieldConfig[] | undefined;
     if (Array.isArray(storedFields) && storedFields.length) {
       const have = new Set(storedFields.map((f) => f.key));
-      //              .
+      // لوکیشن جزء حیاتی هر سه فرم است و در تنظیمات قدیمی خودکار بازیابی می‌شود.
       const mandatory = DEFAULT_FORM_FIELDS[type].filter((f) => f.key === "location" && !have.has(f.key));
       setFormFields([...storedFields, ...mandatory]);
     } else {
       setFormFields(DEFAULT_FORM_FIELDS[type]);
     }
   }, [type]);
+
   useEffect(() => {
     loadOptions();
     loadSettings();
   }, [loadOptions, loadSettings]);
-  //        
+
+  // بروزرسانی لحظه‌ای لیست بدون نیاز به رفرش دستی
   useLive(loadRows, 15000, tab === "list");
+
   const recordName = type === "orders" ? form.pharmacyName : form.name;
   const showField = (key: string) => formFields.some((f) => f.key === key && f.visible);
+
   const submit = async () => {
     if (!isValidJalali(form.dateShamsi)) {
-      setMsg({ kind: "error", text: "    (: //)" });
+      setMsg({ kind: "error", text: "تاریخ شمسی معتبر نیست (نمونه: ۱۴۰۵/۰۱/۰۱)" });
       return;
     }
     if (!recordName.trim()) {
-      setMsg({ kind: "error", text: `${meta.nameLabel}  ` });
+      setMsg({ kind: "error", text: `${meta.nameLabel} الزامی است` });
       return;
     }
-    //      
-
+    // هشدار تکراری بودن پیش از ثبت
     if (type !== "orders" && dupes.length > 0) {
       const ok = await confirm({
-        title: "  ",
+        title: "⚠️ رکورد تکراری",
         message:
-          `«${dupes[0].name}»  ${dupes[0].mine ? " " : ` ${dupes[0].repName}`}   ` +
-          `${toPersianDigits(dupes[0].dateShamsi)}   .\n     `,
-        confirmText: "  ",
-        cancelText: "",
+          `«${dupes[0].name}» قبلاً ${dupes[0].mine ? "توسط خودتان" : `توسط ${dupes[0].repName}`} در تاریخ ` +
+          `${toPersianDigits(dupes[0].dateShamsi)} ثبت شده است.\nآیا مطمئنید می‌خواهید دوباره ثبت کنید؟`,
+        confirmText: "بله، ثبت کن",
+        cancelText: "انصراف",
         danger: true,
       });
       if (!ok) return;
     }
     if (
       !(await confirm({
-        title: " ",
-        message: `«${recordName.trim()}»   ${toPersianDigits(form.dateShamsi)}  `,
-        confirmText: " ",
+        title: "ثبت اطلاعات",
+        message: `«${recordName.trim()}» با تاریخ ${toPersianDigits(form.dateShamsi)} ثبت شود؟`,
+        confirmText: "ثبت کن",
       }))
     )
       return;
@@ -271,7 +290,7 @@ export default function RecordScreen({ type, isAdmin = false }: { type: RecordTy
       setPercentValue("");
       setFileIds([]);
       setLoc({ lat: null, lng: null, accuracy: null });
-      setMsg({ kind: "success", text: "  .       « » ." });
+      setMsg({ kind: "success", text: "✅ ثبت شد. برای ارسال به مدیر به تب «لیست ثبت‌شده‌ها» بروید." });
       setDupes([]);
       setHistory(null);
       loadRows();
@@ -279,21 +298,21 @@ export default function RecordScreen({ type, isAdmin = false }: { type: RecordTy
       setTab("list");
     } else {
       const d = await res.json().catch(() => ({}));
-      setMsg({ kind: "error", text: d.error ?? "   " });
+      setMsg({ kind: "error", text: d.error ?? "خطا در ثبت اطلاعات" });
     }
   };
+
   const sendSelected = async () => {
     const ids = selected.length ? selected : rows.filter((r) => !r.sent).map((r) => r.id);
     if (!ids.length) {
-      setMsg({ kind: "info", text: "   " });
+      setMsg({ kind: "info", text: "رکورد ارسال‌نشده‌ای وجود ندارد" });
       return;
     }
     if (
       !(await confirm({
-        title: "   ",
-        message: `${toPersianDigits(ids.length)}   ${type === "orders" ? "      
- ." : ""}`,
-        confirmText: "",
+        title: "ارسال اطلاعات به مدیر",
+        message: `${toPersianDigits(ids.length)} رکورد ارسال شود؟${type === "orders" ? " سفارش‌ها به پیام‌رسان‌های فعال هم ارسال می‌شوند." : ""}`,
+        confirmText: "ارسال",
       }))
     )
       return;
@@ -310,29 +329,31 @@ export default function RecordScreen({ type, isAdmin = false }: { type: RecordTy
       setMsg({
         kind: "success",
         text:
-
           type === "orders"
-            ? `  .  : ${d.status ?? "—"}`
-            : ` ${toPersianDigits(ids.length)}     `,
+            ? `📤 ارسال شد. وضعیت پیام‌رسان: ${d.status ?? "—"}`
+            : `📤 ${toPersianDigits(ids.length)} رکورد برای مدیر ارسال شد`,
       });
       loadRows();
-    } else setMsg({ kind: "error", text: d.error ?? "   " });
+    } else setMsg({ kind: "error", text: d.error ?? "خطا در ارسال اطلاعات" });
   };
+
   const periods = useMemo(() => {
     const s = new Set(rows.map((r) => r.dateShamsi.slice(0, 7)).filter(Boolean));
     return [...s].sort().reverse();
   }, [rows]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (period && !r.dateShamsi.startsWith(period)) return false;
       if (!q) return true;
-      const hay = `${r.repName} ${r.name ?? ""} ${r.pharmacyName ?? ""} ${r.managerName ?? ""} ${r.specialty ?? ""} ${r.
-city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
+      const hay = `${r.repName} ${r.name ?? ""} ${r.pharmacyName ?? ""} ${r.managerName ?? ""} ${r.specialty ?? ""} ${r.city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
       return hay.toLowerCase().includes(q);
     });
   }, [rows, search, period]);
+
   const pageRows = filtered.slice(0, page * PAGE);
+
   useEffect(() => {
     if (detail && type !== "orders") {
       const ot = type === "doctors" ? "doctor" : "pharmacy";
@@ -342,29 +363,31 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
         .catch(() => setDetailFiles([]));
     } else setDetailFiles([]);
   }, [detail, type]);
+
   const orderText = (r: Row) => {
     const lines = [
-      "  ",
-      ` : ${toPersianDigits(r.dateShamsi)}`,
-      ` : ${r.repName}`,
-      ` : ${r.pharmacyName ?? ""}`,
-      ` : ${r.managerName ?? ""}`,
-      ` : ${toPersianDigits(r.managerPhone ?? "")}`,
-      `: ${r.address ?? ""}`,
+      "🧾 سفارش داروخانه",
+      `تاریخ سفارش: ${toPersianDigits(r.dateShamsi)}`,
+      `نماینده علمی: ${r.repName}`,
+      `نام داروخانه: ${r.pharmacyName ?? ""}`,
+      `مسئول سفارش: ${r.managerName ?? ""}`,
+      `شماره همراه: ${toPersianDigits(r.managerPhone ?? "")}`,
+      `آدرس: ${r.address ?? ""}`,
     ];
-    //       ( )
-    lines.push("—   —");
+    // در ارسال دستی، لوکیشن درج نمی‌شود (طبق درخواست)
+    lines.push("— اقلام سفارش —");
     for (const p of products) {
       const q = Number(r.items?.[p.key] ?? 0);
       const b = Number(r.items?.[bonusKeyOf(p.key)] ?? 0);
-      if (q || b) lines.push(`${p.label}: ${toPersianDigits(q)} | : ${toPersianDigits(b)}`);
+      if (q || b) lines.push(`${p.label}: ${toPersianDigits(q)} | جایزه: ${toPersianDigits(b)}`);
     }
-    lines.push(` : ${r.distributor ?? ""}`);
-    lines.push(` : ${r.visitor ?? ""}`);
-    if (r.notes) lines.push(`: ${r.notes}`);
+    lines.push(`نام پخش: ${r.distributor ?? ""}`);
+    lines.push(`نام ویزیتور: ${r.visitor ?? ""}`);
+    if (r.notes) lines.push(`توضیحات: ${r.notes}`);
     return lines.join("\n");
   };
-  /* ----        ---- */
+
+  /* ---- بارگذاری تارگت‌ها برای نمایش کنار هر کالا ---- */
   const loadTargets = useCallback(async () => {
     if (type !== "orders") return;
     const res = await fetch("/api/targets", { cache: "no-store" });
@@ -373,12 +396,15 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
       setTargets(d.progress ?? []);
     }
   }, [type]);
+
   useEffect(() => {
     loadTargets();
   }, [loadTargets]);
-  /* ----   +     ---- */
+
+  /* ---- تشخیص تکراری + پرکردن خودکار از سابقه ---- */
   const lookupName = type === "orders" ? form.pharmacyName : form.name;
   const lookupPhone = type === "doctors" ? form.phone : form.managerPhone;
+
   useEffect(() => {
     if (tab !== "form") return;
     const n = (lookupName ?? "").trim();
@@ -387,7 +413,6 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
       setHistory(null);
       setSuggestion(null);
       return;
-
     }
     const t = setTimeout(async () => {
       const q = new URLSearchParams({ type, name: n, phone: lookupPhone ?? "" });
@@ -400,7 +425,8 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
     }, 600);
     return () => clearTimeout(t);
   }, [lookupName, lookupPhone, type, tab]);
-  /**       */
+
+  /** پرکردن خودکار فیلدها از سابقه داروخانه */
   const applySuggestion = (src?: Record<string, unknown> | DupRow) => {
     const s = (src ?? suggestion) as Record<string, unknown> | null;
     if (!s) return;
@@ -426,7 +452,8 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
     setAutofilled(true);
     setTimeout(() => setAutofilled(false), 4000);
   };
-  /* ----------     ---------- */
+
+  /* ---------- ویرایش و حذف رکورد ---------- */
   const openEdit = (r: Row) => {
     setEditRow(r);
     setEditDraft({
@@ -452,13 +479,14 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
     });
     setEditItems({ ...(r.items ?? {}) });
   };
+
   const saveEdit = async () => {
     if (!editRow) return;
     if (
       !(await confirm({
-        title: " ",
-        message: ` «${editDraft.pharmacyName || editDraft.name}»  `,
-        confirmText: "",
+        title: "ذخیره ویرایش",
+        message: `تغییرات «${editDraft.pharmacyName || editDraft.name}» ذخیره شود؟`,
+        confirmText: "ذخیره",
       }))
     )
       return;
@@ -470,20 +498,20 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
     });
     setBusy(false);
     const d = await res.json().catch(() => ({}));
-
     if (res.ok) {
-      setMsg({ kind: "success", text: "   " });
+      setMsg({ kind: "success", text: "✅ ویرایش ذخیره شد" });
       setEditRow(null);
       loadRows();
       loadTargets();
-    } else setMsg({ kind: "error", text: d.error ?? "  " });
+    } else setMsg({ kind: "error", text: d.error ?? "خطا در ویرایش" });
   };
+
   const removeRow = async (r: Row) => {
     if (
       !(await confirm({
-        title: " ",
-        message: `«${nameOf(r)}»         .`,
-        confirmText: "",
+        title: "حذف رکورد",
+        message: `«${nameOf(r)}» برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.`,
+        confirmText: "حذف",
         danger: true,
       }))
     )
@@ -491,14 +519,18 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
     const res = await fetch(`/api/records/${type}?id=${r.id}`, { method: "DELETE" });
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      setMsg({ kind: "success", text: "   " });
+      setMsg({ kind: "success", text: "🗑 رکورد حذف شد" });
       loadRows();
       loadTargets();
-    } else setMsg({ kind: "error", text: d.error ?? "  " });
+    } else setMsg({ kind: "error", text: d.error ?? "حذف ناموفق بود" });
   };
+
   const onAdded = () => loadOptions();
+
   const visibleCols = columns.filter((c) => c.visible);
+
   const nameOf = (r: Row) => (type === "orders" ? r.pharmacyName : r.name) ?? "";
+
   const renderCell = (key: string, r: Row, i: number) => {
     switch (key) {
       case "row":
@@ -531,12 +563,12 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
         );
       case "location":
         return r.lat && r.lng ? (
-          <Badge tone="green">{r.accuracy ? `${toPersianDigits(Math.round(r.accuracy))}` : ""}</Badge>
+          <Badge tone="green">{r.accuracy ? `${toPersianDigits(Math.round(r.accuracy))}م` : "ثبت"}</Badge>
         ) : (
-          <Badge tone="amber"></Badge>
+          <Badge tone="amber">ندارد</Badge>
         );
       case "sent":
-        return r.sent ? <Badge tone="green"> </Badge> : <Badge tone="amber"> </Badge>;
+        return r.sent ? <Badge tone="green">ارسال شد</Badge> : <Badge tone="amber">در انتظار</Badge>;
       case "nav":
         return <NavButton lat={r.lat} lng={r.lng} label={nameOf(r)} />;
       case "actions":
@@ -545,17 +577,16 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
             <button
               onClick={() => openEdit(r)}
               className="rounded-lg bg-sky-100 px-2 py-1 text-[10px] font-bold text-sky-700"
-              title=""
+              title="ویرایش"
             >
-               
+              ✏️ ویرایش
             </button>
             <button
               onClick={() => removeRow(r)}
-
               className="rounded-lg bg-rose-100 px-2 py-1 text-[10px] font-bold text-rose-700"
-              title=""
+              title="حذف"
             >
-               
+              🗑 حذف
             </button>
           </div>
         );
@@ -566,7 +597,7 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
       case "files":
         return (
           <button onClick={() => setDetail(r)} className="text-[11px] font-bold text-sky-700 underline">
-             
+            📎 مشاهده
           </button>
         );
       case "createdAt":
@@ -575,9 +606,9 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
         return r.percentValue || "—";
       case "isPercent":
         return r.isPercent ? (
-          <Badge tone="green">{r.percentValue ? ` (${r.percentValue})` : ""}</Badge>
+          <Badge tone="green">بله{r.percentValue ? ` (${r.percentValue})` : ""}</Badge>
         ) : (
-          <Badge tone="slate"></Badge>
+          <Badge tone="slate">خیر</Badge>
         );
       case "products":
         return (
@@ -586,8 +617,7 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
               .filter((p) => (r.items?.[p.key] ?? 0) || (r.items?.[bonusKeyOf(p.key)] ?? 0))
               .map(
                 (p) =>
-                  `${p.label}: ${toPersianDigits(r.items?.[p.key] ?? 0)}+${toPersianDigits(r.items?.[bonusKeyOf(p.key)] 
-?? 0)}`,
+                  `${p.label}: ${toPersianDigits(r.items?.[p.key] ?? 0)}+${toPersianDigits(r.items?.[bonusKeyOf(p.key)] ?? 0)}`,
               )
               .join(" | ") || "—"}
           </span>
@@ -603,6 +633,8 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
       }
     }
   };
+
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -612,31 +644,32 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
             onClick={() => setTab("form")}
             className={`rounded-lg px-3 py-1.5 ${tab === "form" ? "bg-white text-teal-700 shadow" : "text-slate-600"}`}
           >
-             
+            فرم ثبت
           </button>
           <button
             onClick={() => setTab("list")}
             className={`rounded-lg px-3 py-1.5 ${tab === "list" ? "bg-white text-teal-700 shadow" : "text-slate-600"}`}
           >
-             ({toPersianDigits(rows.length)})
+            لیست ({toPersianDigits(rows.length)})
           </button>
         </div>
       </div>
+
       {msg ? <Alert kind={msg.kind}>{msg.text}</Alert> : null}
+
       {tab === "form" ? (
         <Card>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {showField("dateShamsi") ? (
-              <Field label={type === "orders" ? " " : " "} required hint="      
-  ">
+              <Field label={type === "orders" ? "تاریخ سفارش" : "تاریخ ثبت"} required hint="تایپ با درج خودکار اسلش یا انتخاب از تقویم">
                 <JalaliDateInput value={form.dateShamsi} onChange={(v) => set("dateShamsi", v)} />
               </Field>
             ) : null}
-            {type !== "orders" ? (
 
+            {type !== "orders" ? (
               <>
                 {showField("province") ? (
-                  <Field label=" " required hint="   —   ">
+                  <Field label="نام استان" required hint="۳۱ استان کشور — فقط انتخاب کنید">
                     <Combobox
                       value={form.province}
                       onChange={(v) => {
@@ -648,12 +681,12 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                       }}
                       options={opts.province ?? []}
                       selectOnly
-                      placeholder=" ..."
+                      placeholder="انتخاب استان..."
                     />
                   </Field>
                 ) : null}
                 {showField("city") ? (
-                  <Field label="" hint="   —   ">
+                  <Field label="شهر" hint="شهرهای همان استان — فقط انتخاب کنید">
                     <Combobox
                       value={form.city}
                       onChange={(v) => {
@@ -663,44 +696,45 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                       options={optTree.city?.[form.province] ?? []}
                       selectOnly
                       parent={form.province}
-                      parentLabel=""
+                      parentLabel="استان"
                       requireParent
-                      placeholder=" ..."
+                      placeholder="انتخاب شهر..."
                     />
                   </Field>
                 ) : null}
                 {showField("region") ? (
-                  <Field label="" hint="   —   ">
+                  <Field label="منطقه" hint="مناطق همان شهر — فقط انتخاب کنید">
                     <Combobox
                       value={form.region}
                       onChange={(v) => set("region", v)}
                       options={optTree.region?.[form.city] ?? []}
                       selectOnly
                       parent={form.city}
-                      parentLabel=""
+                      parentLabel="شهر"
                       requireParent
-                      placeholder=" ..."
+                      placeholder="انتخاب منطقه..."
                     />
                   </Field>
                 ) : null}
               </>
             ) : null}
+
             {type === "doctors" ? (
               <>
                 {showField("name") ? (
-                  <Field label=" " required hint="  +  ">
+                  <Field label="نام پزشک" required hint="قابل تایپ + افزودن لحظه‌ای">
                     <Combobox
                       value={form.name}
                       onChange={(v) => set("name", v)}
                       options={opts.doctor ?? []}
                       category="doctor"
                       onAdded={onAdded}
-                      placeholder=" ..."
+                      placeholder="دکتر ..."
                     />
                   </Field>
                 ) : null}
                 {showField("specialty") ? (
-                  <Field label="" hint=" +   +  ">
+                  <Field label="تخصص" hint="کشویی + جستجوی پیشرفته + افزودن لحظه‌ای">
                     <Combobox
                       value={form.specialty}
                       onChange={(v) => set("specialty", v)}
@@ -711,14 +745,13 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                   </Field>
                 ) : null}
                 {showField("phone") ? (
-                  <Field label="  ">
+                  <Field label="شماره همراه پزشک">
                     <Input inputMode="numeric" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
                   </Field>
                 ) : null}
                 {showField("secretaryName") ? (
-                  <Field label=" ">
+                  <Field label="نام منشی">
                     <Combobox
-
                       value={form.secretaryName}
                       onChange={(v) => set("secretaryName", v)}
                       options={opts.secretary ?? []}
@@ -728,7 +761,7 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                   </Field>
                 ) : null}
                 {showField("secretaryPhone") ? (
-                  <Field label="  ">
+                  <Field label="شماره همراه منشی">
                     <Input
                       inputMode="numeric"
                       value={form.secretaryPhone}
@@ -738,18 +771,18 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                 ) : null}
                 {showField("address") ? (
                   <div className="sm:col-span-2 lg:col-span-3">
-                    <Field label=" ">
+                    <Field label="آدرس مطب">
                       <TextArea value={form.address} onChange={(e) => set("address", e.target.value)} />
                     </Field>
                   </div>
                 ) : null}
                 {showField("otherAddresses") ? (
                   <div className="sm:col-span-2 lg:col-span-3">
-                    <Field label="  ">
+                    <Field label="آدرس مطب‌های دیگر">
                       <TextArea
                         value={form.otherAddresses}
                         onChange={(e) => set("otherAddresses", e.target.value)}
-                        placeholder="    "
+                        placeholder="هر آدرس در یک خط"
                       />
                     </Field>
                   </div>
@@ -758,7 +791,7 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
             ) : (
               <>
                 {showField(type === "orders" ? "pharmacyName" : "name") ? (
-                  <Field label=" " required hint="  +  ">
+                  <Field label="نام داروخانه" required hint="قابل تایپ + افزودن لحظه‌ای">
                     <Combobox
                       value={type === "orders" ? form.pharmacyName : form.name}
                       onChange={(v) => set(type === "orders" ? "pharmacyName" : "name", v)}
@@ -769,13 +802,12 @@ city ?? ""} ${r.province ?? ""} ${r.managerPhone ?? ""} ${r.phone ?? ""}`;
                   </Field>
                 ) : null}
                 {type === "pharmacies" && showField("landline") ? (
-                  <Field label="  ">
-                    <Input inputMode="numeric" value={form.landline} onChange={(e) => set("landline", e.target.value)} p
-laceholder="..." />
+                  <Field label="شماره ثابت داروخانه">
+                    <Input inputMode="numeric" value={form.landline} onChange={(e) => set("landline", e.target.value)} placeholder="۰۲۱..." />
                   </Field>
                 ) : null}
                 {showField("managerName") ? (
-                  <Field label="  ">
+                  <Field label="نام مسئول سفارش">
                     <Combobox
                       value={form.managerName}
                       onChange={(v) => set("managerName", v)}
@@ -786,7 +818,7 @@ laceholder="..." />
                   </Field>
                 ) : null}
                 {showField("managerPhone") ? (
-                  <Field label="   ">
+                  <Field label="شماره همراه مسئول سفارش">
                     <Input
                       inputMode="numeric"
                       value={form.managerPhone}
@@ -796,7 +828,7 @@ laceholder="..." />
                 ) : null}
                 {showField("address") ? (
                   <div className="sm:col-span-2 lg:col-span-3">
-                    <Field label=" ">
+                    <Field label="آدرس داروخانه">
                       <TextArea value={form.address} onChange={(e) => set("address", e.target.value)} />
                     </Field>
                   </div>
@@ -805,17 +837,16 @@ laceholder="..." />
             )}
           </div>
 
-          {/* ----------    ---------- */}
+          {/* ---------- هشدار تکراری بودن ---------- */}
           {dupes.length > 0 ? (
             <div className="mt-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-300">
               <div className="mb-1 text-xs font-black text-amber-900">
-                 {type === "doctors" ? "     " : "     "} (
-                {toPersianDigits(dupes.length)} )
+                ⚠️ {type === "doctors" ? "این پزشک قبلاً ثبت شده است" : "این داروخانه قبلاً ثبت شده است"} (
+                {toPersianDigits(dupes.length)} مورد)
               </div>
               <div className="space-y-1">
                 {dupes.map((d) => (
-                  <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-[11p
-x]">
+                  <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-[11px]">
                     <span className="font-bold text-slate-800">{d.name}</span>
                     {d.specialty ? <span className="text-slate-500">{d.specialty}</span> : null}
                     {d.city ? <span className="text-slate-500">{d.city}</span> : null}
@@ -823,7 +854,7 @@ x]">
                       <span className="text-slate-500">{toPersianDigits(d.managerPhone || d.phone || "")}</span>
                     ) : null}
                     <Badge tone={d.mine ? "green" : "amber"}>
-                      {d.mine ? " " : ` ${d.repName}`}
+                      {d.mine ? "ثبت خودتان" : `ثبت ${d.repName}`}
                     </Badge>
                     <span className="text-slate-400">{toPersianDigits(d.dateShamsi)}</span>
                     {type !== "doctors" ? (
@@ -832,29 +863,30 @@ x]">
                         onClick={() => applySuggestion(d)}
                         className="mr-auto rounded-lg bg-teal-600 px-2 py-1 text-[10px] font-bold text-white"
                       >
-                           
+                        استفاده از این اطلاعات
                       </button>
                     ) : null}
                   </div>
                 ))}
               </div>
               <p className="mt-1 text-[10px] text-amber-800">
-                                 .
+                اگر مطمئن هستید مورد جدیدی است، می‌توانید ادامه دهید؛ در غیر این صورت از ثبت تکراری خودداری کنید.
               </p>
             </div>
           ) : null}
-          {/* ----------    ---------- */}
+
+          {/* ---------- سابقه سفارش داروخانه ---------- */}
           {type === "orders" && history && history.orderCount > 0 ? (
             <div className="mt-3 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-300">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-black text-sky-900">
-                     : {toPersianDigits(history.orderCount)} 
+                  📊 سابقه این داروخانه: {toPersianDigits(history.orderCount)} سفارش
                 </span>
-                <Badge tone="green"> : {toPersianDigits(history.totalUnits)}</Badge>
-                <Badge tone="amber"> : {toPersianDigits(history.totalBonus)}</Badge>
+                <Badge tone="green">جمع کالا: {toPersianDigits(history.totalUnits)}</Badge>
+                <Badge tone="amber">جمع جایزه: {toPersianDigits(history.totalBonus)}</Badge>
                 {history.lastDate ? (
                   <span className="text-[11px] text-sky-800">
-                     : {toPersianDigits(history.lastDate)}  {history.lastRep}
+                    آخرین سفارش: {toPersianDigits(history.lastDate)} توسط {history.lastRep}
                   </span>
                 ) : null}
                 {suggestion ? (
@@ -863,15 +895,14 @@ x]">
                     onClick={() => applySuggestion()}
                     className="mr-auto rounded-lg bg-sky-700 px-2 py-1 text-[10px] font-bold text-white"
                   >
-                       
+                    📥 پرکردن خودکار فیلدها
                   </button>
                 ) : null}
               </div>
               {history.items.length ? (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {history.items.map((it) => (
-                    <span key={it.key} className="rounded-lg bg-white px-2 py-1 text-[10px] text-slate-700 ring-1 ring-s
-ky-200">
+                    <span key={it.key} className="rounded-lg bg-white px-2 py-1 text-[10px] text-slate-700 ring-1 ring-sky-200">
                       {it.label}: <b>{toPersianDigits(it.qty)}</b>
                       {it.bonus ? <span className="text-emerald-600"> +{toPersianDigits(it.bonus)}</span> : null}
                     </span>
@@ -880,16 +911,17 @@ ky-200">
               ) : null}
             </div>
           ) : null}
+
           {autofilled ? (
             <div className="mt-2">
-              <Alert kind="success">        —     .</Alert>
+              <Alert kind="success">✅ اطلاعات از سابقه این داروخانه پر شد — در صورت نیاز ویرایش کنید.</Alert>
             </div>
           ) : null}
-          {type === "orders" && showField("products") && targets.some((t) => t.quantity > 0) ? (
 
+          {type === "orders" && showField("products") && targets.some((t) => t.quantity > 0) ? (
             <div className="mt-4 rounded-2xl bg-teal-50 p-3 ring-1 ring-teal-200">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-black text-teal-900">     </span>
+                <span className="text-xs font-black text-teal-900">🎯 تارگت شما در این ماه</span>
                 {(() => {
                   const tq = targets.reduce((a, t) => a + t.quantity, 0);
                   const ts = targets.reduce((a, t) => a + t.sold, 0);
@@ -897,22 +929,23 @@ ky-200">
                   const pc = tq > 0 ? Math.round((ts / tq) * 100) : 0;
                   return (
                     <>
-                      <Badge tone="slate"> : {toPersianDigits(tq)}</Badge>
-                      <Badge tone="green"> : {toPersianDigits(ts)}</Badge>
-                      <Badge tone="amber">: {toPersianDigits(Math.max(0, tq - ts - typed))}</Badge>
-                      {typed > 0 ? <Badge tone="green"> : {toPersianDigits(typed)}</Badge> : null}
-                      <span className="mr-auto text-[11px] font-black text-teal-800"> {toPersianDigits(pc)}</span>
+                      <Badge tone="slate">تارگت کل: {toPersianDigits(tq)}</Badge>
+                      <Badge tone="green">فاکتور شده: {toPersianDigits(ts)}</Badge>
+                      <Badge tone="amber">باقیمانده: {toPersianDigits(Math.max(0, tq - ts - typed))}</Badge>
+                      {typed > 0 ? <Badge tone="green">این سفارش: {toPersianDigits(typed)}</Badge> : null}
+                      <span className="mr-auto text-[11px] font-black text-teal-800">تحقق {toPersianDigits(pc)}٪</span>
                     </>
                   );
                 })()}
               </div>
             </div>
           ) : null}
+
           {type === "orders" && ["products", "distributor", "visitor", "notes"].some(showField) ? (
             <div className="mt-4">
               {showField("products") ? (
                 <>
-                  <SectionTitle icon=""> </SectionTitle>
+                  <SectionTitle icon="💊">اقلام سفارش</SectionTitle>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {products.map((p) => {
                   const tg = targets.find((t) => t.productKey === p.key);
@@ -932,23 +965,22 @@ ky-200">
                                 : "bg-amber-100 text-amber-700"
                           }`}
                         >
-                          {toPersianDigits(tg.percent)}
+                          {toPersianDigits(tg.percent)}٪
                         </span>
                       ) : null}
                     </div>
                     {tg && tg.quantity > 0 ? (
-                      <div className="mb-1.5 rounded-lg bg-white px-1.5 py-1 text-[9px] leading-4 text-slate-600 ring-1 
-ring-slate-200">
+                      <div className="mb-1.5 rounded-lg bg-white px-1.5 py-1 text-[9px] leading-4 text-slate-600 ring-1 ring-slate-200">
                         <div className="flex justify-between">
-                          <span>:</span>
+                          <span>تارگت:</span>
                           <b className="text-slate-800">{toPersianDigits(tg.quantity)}</b>
                         </div>
                         <div className="flex justify-between">
-                          <span>:</span>
+                          <span>فروخته:</span>
                           <b className="text-teal-700">{toPersianDigits(tg.sold)}</b>
                         </div>
                         <div className="flex justify-between">
-                          <span>:</span>
+                          <span>باقیمانده:</span>
                           <b className={remainAfter === 0 ? "text-emerald-700" : "text-rose-700"}>
                             {toPersianDigits(remainAfter)}
                           </b>
@@ -963,7 +995,7 @@ ring-slate-200">
                     ) : null}
                     <div className="grid grid-cols-2 gap-1.5">
                       <label>
-                        <span className="mb-1 block text-[10px] text-slate-500"></span>
+                        <span className="mb-1 block text-[10px] text-slate-500">تعداد</span>
                         <Input
                           inputMode="numeric"
                           value={items[p.key] ?? ""}
@@ -971,11 +1003,10 @@ ring-slate-200">
                             setItems({ ...items, [p.key]: Number(e.target.value.replace(/\D/g, "")) || 0 })
                           }
                           className="px-2 py-1.5 text-center"
-
                         />
                       </label>
                       <label>
-                        <span className="mb-1 block text-[10px] text-slate-500"></span>
+                        <span className="mb-1 block text-[10px] text-slate-500">جایزه</span>
                         <Input
                           inputMode="numeric"
                           value={items[bonusKeyOf(p.key)] ?? ""}
@@ -994,7 +1025,7 @@ ring-slate-200">
               ) : null}
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {showField("distributor") ? (
-                  <Field label=" " hint=" +  +  ">
+                  <Field label="نام پخش" hint="کشویی + جستجو + افزودن لحظه‌ای">
                     <Combobox
                       value={form.distributor}
                       onChange={(v) => set("distributor", v)}
@@ -1005,7 +1036,7 @@ ring-slate-200">
                   </Field>
                 ) : null}
                 {showField("visitor") ? (
-                  <Field label=" " hint=" +  +  ">
+                  <Field label="نام ویزیتور" hint="کشویی + جستجو + افزودن لحظه‌ای">
                     <Combobox
                       value={form.visitor}
                       onChange={(v) => set("visitor", v)}
@@ -1016,18 +1047,19 @@ ring-slate-200">
                   </Field>
                 ) : null}
                 {showField("notes") ? (
-                  <Field label="">
+                  <Field label="توضیحات">
                     <TextArea value={form.notes} onChange={(e) => set("notes", e.target.value)} />
                   </Field>
                 ) : null}
               </div>
             </div>
           ) : null}
+
           {type !== "orders" && showField("isPercent") ? (
             <div className="mt-4 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm font-bold text-amber-900">
-                   {type === "doctors" ? " " : " "}  
+                  آیا {type === "doctors" ? "این پزشک" : "این داروخانه"} درصدی می‌باشد؟
                 </span>
                 <div className="flex rounded-xl bg-white p-1 text-xs font-bold ring-1 ring-amber-200">
                   <button
@@ -1035,7 +1067,7 @@ ring-slate-200">
                     onClick={() => setIsPercent(true)}
                     className={`rounded-lg px-4 py-1.5 ${isPercent ? "bg-emerald-600 text-white" : "text-slate-600"}`}
                   >
-                    
+                    بله
                   </button>
                   <button
                     type="button"
@@ -1045,54 +1077,56 @@ ring-slate-200">
                     }}
                     className={`rounded-lg px-4 py-1.5 ${!isPercent ? "bg-slate-700 text-white" : "text-slate-600"}`}
                   >
-                    
+                    خیر
                   </button>
                 </div>
                 {isPercent ? (
                   <label className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-amber-900"> / :</span>
+                    <span className="text-xs font-bold text-amber-900">درصد / توضیح:</span>
                     <Input
                       value={percentValue}
                       onChange={(e) => setPercentValue(e.target.value)}
-                      placeholder=" "
+                      placeholder="مثلاً ۱۰٪"
                       className="max-w-[160px] px-2 py-1.5"
-
                     />
                   </label>
                 ) : null}
               </div>
             </div>
           ) : null}
+
           {type !== "orders" && showField("files") ? (
             <div className="mt-4">
-              <SectionTitle icon="">
-                    {type === "doctors" ? "" : ""}
+              <SectionTitle icon="📎">
+                بارگذاری عکس یا فایل {type === "doctors" ? "پزشک" : "داروخانه"}
               </SectionTitle>
               <FileUploader ownerType={type === "doctors" ? "doctor" : "pharmacy"} onChangeIds={setFileIds} />
             </div>
           ) : null}
+
           {showField("location") ? (
             <div className="mt-5 rounded-3xl bg-gradient-to-b from-teal-50 to-white p-3 ring-1 ring-teal-200 sm:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <SectionTitle icon="">
-                  {type === "doctors" ? "   " : "   "}
+                <SectionTitle icon="📍">
+                  {type === "doctors" ? "لوکیشن و نقشه مطب" : "لوکیشن و نقشه داروخانه"}
                   {recordName ? ` — ${recordName}` : ""}
                 </SectionTitle>
                 <Badge tone={loc.lat && loc.lng ? "green" : "amber"}>
-                  {loc.lat && loc.lng ? "  " : "     "}
+                  {loc.lat && loc.lng ? "موقعیت ثبت شده" : "موقعیت را جستجو یا انتخاب کنید"}
                 </Badge>
               </div>
               <LocationPicker
                 value={loc}
                 onChange={setLoc}
-                label={recordName || ""}
+                label={recordName || "لوکیشن"}
                 suggestQuery={[recordName, form.address, form.city, form.province].filter(Boolean).join(" ")}
               />
             </div>
           ) : null}
+
           <div className="mt-4 flex justify-end">
             <Button onClick={submit} disabled={busy} className="w-full sm:w-auto">
-              {busy ? "  ..." : "  "}
+              {busy ? "در حال ثبت..." : "💾 ثبت اطلاعات"}
             </Button>
           </div>
         </Card>
@@ -1100,7 +1134,7 @@ ring-slate-200">
         <Card>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Input
-              placeholder=" ..."
+              placeholder="🔍 جستجو..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="max-w-[200px]"
@@ -1110,7 +1144,7 @@ ring-slate-200">
               onChange={(e) => setPeriod(e.target.value)}
               className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
             >
-              <option value=""> </option>
+              <option value="">همه ماه‌ها</option>
               {periods.map((p) => (
                 <option key={p} value={p}>
                   {toPersianDigits(p)}
@@ -1124,21 +1158,21 @@ ring-slate-200">
                 setMsg({ kind: "success", text: await downloadFile(`/api/export?type=${type}`, `${type}.xls`) })
               }
             >
-                
+              ⬇️ خروجی اکسل
             </Button>
             {!isAdmin ? (
               <Button variant="success" onClick={sendSelected} disabled={busy}>
-                  {selected.length ? `(${toPersianDigits(selected.length)})` : ""}
+                📤 ارسال {selected.length ? `(${toPersianDigits(selected.length)})` : "ارسال‌نشده‌ها"}
               </Button>
             ) : null}
           </div>
+
           <div className="scroll-x">
             <table className="w-full min-w-[720px] text-right text-xs sm:text-sm">
               <thead>
                 <tr className="bg-slate-100 text-slate-600">
                   {visibleCols.map((c) => (
                     <th key={c.key} className="px-2 py-2 whitespace-nowrap">
-
                       {c.label}
                     </th>
                   ))}
@@ -1148,7 +1182,7 @@ ring-slate-200">
                 {pageRows.length === 0 ? (
                   <tr>
                     <td colSpan={visibleCols.length} className="py-8 text-center text-slate-400">
-                        
+                      رکوردی یافت نشد
                     </td>
                   </tr>
                 ) : (
@@ -1168,12 +1202,13 @@ ring-slate-200">
           {filtered.length > pageRows.length ? (
             <div className="mt-3 text-center">
               <Button variant="ghost" onClick={() => setPage((p) => p + 1)}>
-                  ({toPersianDigits(filtered.length - pageRows.length)}  )
+                نمایش بیشتر ({toPersianDigits(filtered.length - pageRows.length)} مورد دیگر)
               </Button>
             </div>
           ) : null}
         </Card>
       )}
+
       {editRow ? (
         <div
           className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4"
@@ -1184,13 +1219,14 @@ ring-slate-200">
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-black text-sky-800">  </h3>
+              <h3 className="text-base font-black text-sky-800">✏️ ویرایش رکورد</h3>
               <button onClick={() => setEditRow(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-sm">
-                 
+                بستن ✕
               </button>
             </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="">
+              <Field label="تاریخ">
                 <JalaliDateInput
                   value={editDraft.dateShamsi}
                   onChange={(v) => setEditDraft({ ...editDraft, dateShamsi: v })}
@@ -1207,79 +1243,70 @@ ring-slate-200">
                   }
                 />
               </Field>
+
               {type === "doctors" ? (
                 <>
-                  <Field label="">
-                    <Input value={editDraft.specialty} onChange={(e) => setEditDraft({ ...editDraft, specialty: e.target
-.value })} />
+                  <Field label="تخصص">
+                    <Input value={editDraft.specialty} onChange={(e) => setEditDraft({ ...editDraft, specialty: e.target.value })} />
                   </Field>
-                  <Field label="  ">
-                    <Input value={editDraft.phone} onChange={(e) => setEditDraft({ ...editDraft, phone: e.target.value }
-)} />
+                  <Field label="شماره همراه پزشک">
+                    <Input value={editDraft.phone} onChange={(e) => setEditDraft({ ...editDraft, phone: e.target.value })} />
                   </Field>
-                  <Field label=" ">
-                    <Input value={editDraft.secretaryName} onChange={(e) => setEditDraft({ ...editDraft, secretaryName: 
-e.target.value })} />
+                  <Field label="نام منشی">
+                    <Input value={editDraft.secretaryName} onChange={(e) => setEditDraft({ ...editDraft, secretaryName: e.target.value })} />
                   </Field>
-
-                  <Field label=" ">
-                    <Input value={editDraft.secretaryPhone} onChange={(e) => setEditDraft({ ...editDraft, secretaryPhone
-: e.target.value })} />
+                  <Field label="شماره منشی">
+                    <Input value={editDraft.secretaryPhone} onChange={(e) => setEditDraft({ ...editDraft, secretaryPhone: e.target.value })} />
                   </Field>
                 </>
               ) : (
                 <>
-                  <Field label=" ">
-                    <Input value={editDraft.managerName} onChange={(e) => setEditDraft({ ...editDraft, managerName: e.ta
-rget.value })} />
+                  <Field label="مسئول سفارش">
+                    <Input value={editDraft.managerName} onChange={(e) => setEditDraft({ ...editDraft, managerName: e.target.value })} />
                   </Field>
-                  <Field label=" ">
-                    <Input value={editDraft.managerPhone} onChange={(e) => setEditDraft({ ...editDraft, managerPhone: e.
-target.value })} />
+                  <Field label="شماره همراه">
+                    <Input value={editDraft.managerPhone} onChange={(e) => setEditDraft({ ...editDraft, managerPhone: e.target.value })} />
                   </Field>
                 </>
               )}
+
               {type !== "orders" ? (
                 <>
-                  <Field label="">
-                    <Input value={editDraft.province} onChange={(e) => setEditDraft({ ...editDraft, province: e.target.v
-alue })} />
+                  <Field label="استان">
+                    <Input value={editDraft.province} onChange={(e) => setEditDraft({ ...editDraft, province: e.target.value })} />
                   </Field>
-                  <Field label="">
-                    <Input value={editDraft.city} onChange={(e) => setEditDraft({ ...editDraft, city: e.target.value })}
- />
+                  <Field label="شهر">
+                    <Input value={editDraft.city} onChange={(e) => setEditDraft({ ...editDraft, city: e.target.value })} />
                   </Field>
                 </>
               ) : (
                 <>
-                  <Field label=" ">
-                    <Input value={editDraft.distributor} onChange={(e) => setEditDraft({ ...editDraft, distributor: e.ta
-rget.value })} />
+                  <Field label="نام پخش">
+                    <Input value={editDraft.distributor} onChange={(e) => setEditDraft({ ...editDraft, distributor: e.target.value })} />
                   </Field>
-                  <Field label=" ">
-                    <Input value={editDraft.visitor} onChange={(e) => setEditDraft({ ...editDraft, visitor: e.target.val
-ue })} />
+                  <Field label="نام ویزیتور">
+                    <Input value={editDraft.visitor} onChange={(e) => setEditDraft({ ...editDraft, visitor: e.target.value })} />
                   </Field>
                 </>
               )}
+
               <div className="sm:col-span-2">
-                <Field label="">
-                  <TextArea value={editDraft.address} onChange={(e) => setEditDraft({ ...editDraft, address: e.target.va
-lue })} />
+                <Field label="آدرس">
+                  <TextArea value={editDraft.address} onChange={(e) => setEditDraft({ ...editDraft, address: e.target.value })} />
                 </Field>
               </div>
               {type === "orders" ? (
                 <div className="sm:col-span-2">
-                  <Field label="">
-                    <TextArea value={editDraft.notes} onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.valu
-e })} />
+                  <Field label="توضیحات">
+                    <TextArea value={editDraft.notes} onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })} />
                   </Field>
                 </div>
               ) : null}
             </div>
+
             {type === "orders" ? (
               <div className="mt-3">
-                <h4 className="mb-2 text-sm font-bold text-slate-700"> </h4>
+                <h4 className="mb-2 text-sm font-bold text-slate-700">اقلام سفارش</h4>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {products.map((p) => (
                     <div key={p.key} className="rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
@@ -1304,24 +1331,25 @@ e })} />
                           }
                           className="px-1 py-1 text-center text-xs"
                         />
-
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
             ) : null}
+
             <div className="mt-4 flex gap-2">
               <Button onClick={saveEdit} disabled={busy}>
-                  
+                💾 ذخیره تغییرات
               </Button>
               <Button variant="ghost" onClick={() => setEditRow(null)}>
-                
+                انصراف
               </Button>
             </div>
           </div>
         </div>
       ) : null}
+
       {detail ? (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
@@ -1343,7 +1371,7 @@ e })} />
                   }}
                   className="rounded-lg bg-sky-100 px-2 py-1 text-xs font-bold text-sky-700"
                 >
-                   
+                  ✏️ ویرایش
                 </button>
                 <button
                   onClick={() => {
@@ -1353,60 +1381,59 @@ e })} />
                   }}
                   className="rounded-lg bg-rose-100 px-2 py-1 text-xs font-bold text-rose-700"
                 >
-                   
+                  🗑 حذف
                 </button>
                 <button onClick={() => setDetail(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-sm">
-                   
+                  بستن ✕
                 </button>
               </div>
             </div>
             <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-              <D k=" " v={detail.repName} />
-              <D k="" v={toPersianDigits(detail.dateShamsi)} />
+              <D k="نام نماینده" v={detail.repName} />
+              <D k="تاریخ" v={toPersianDigits(detail.dateShamsi)} />
               {type !== "orders" ? (
                 <>
-                  <D k="" v={detail.province} />
-                  <D k="" v={detail.city} />
-                  <D k="" v={detail.region} />
+                  <D k="استان" v={detail.province} />
+                  <D k="شهر" v={detail.city} />
+                  <D k="منطقه" v={detail.region} />
                 </>
               ) : null}
               {type === "doctors" ? (
                 <>
-                  <D k="" v={detail.specialty} />
-                  <D k="  " v={toPersianDigits(detail.phone ?? "")} />
-                  <D k=" " v={detail.secretaryName} />
-                  <D k="  " v={toPersianDigits(detail.secretaryPhone ?? "")} />
-                  <D k=" " v={detail.address} full />
-                  <D k="  " v={detail.otherAddresses} full />
+                  <D k="تخصص" v={detail.specialty} />
+                  <D k="شماره همراه پزشک" v={toPersianDigits(detail.phone ?? "")} />
+                  <D k="نام منشی" v={detail.secretaryName} />
+                  <D k="شماره همراه منشی" v={toPersianDigits(detail.secretaryPhone ?? "")} />
+                  <D k="آدرس مطب" v={detail.address} full />
+                  <D k="آدرس مطب‌های دیگر" v={detail.otherAddresses} full />
                 </>
               ) : (
                 <>
-                  {type === "pharmacies" ? <D k=" " v={toPersianDigits(detail.landline ?? "")} /> : null}
-                  <D k=" " v={detail.managerName} />
-                  <D k=" " v={toPersianDigits(detail.managerPhone ?? "")} />
-                  <D k="" v={detail.address} full />
+                  {type === "pharmacies" ? <D k="شماره ثابت" v={toPersianDigits(detail.landline ?? "")} /> : null}
+                  <D k="مسئول سفارش" v={detail.managerName} />
+                  <D k="شماره همراه" v={toPersianDigits(detail.managerPhone ?? "")} />
+                  <D k="آدرس" v={detail.address} full />
                 </>
               )}
               {type !== "orders" ? (
-
                 <D
-                  k=" "
-                  v={detail.isPercent ? `${detail.percentValue ? ` — ${detail.percentValue}` : ""}` : ""}
+                  k="وضعیت درصدی"
+                  v={detail.isPercent ? `بله${detail.percentValue ? ` — ${detail.percentValue}` : ""}` : "خیر"}
                 />
               ) : null}
               {type === "orders" ? (
                 <>
-                  <D k=" " v={detail.distributor} />
-                  <D k=" " v={detail.visitor} />
-                  <D k="" v={detail.notes} full />
-                  <D k="  " v={detail.sendStatus} full />
+                  <D k="نام پخش" v={detail.distributor} />
+                  <D k="نام ویزیتور" v={detail.visitor} />
+                  <D k="توضیحات" v={detail.notes} full />
+                  <D k="وضعیت ارسال پیام‌رسان" v={detail.sendStatus} full />
                   <div className="sm:col-span-2 scroll-x">
                     <table className="w-full min-w-[380px] text-xs">
                       <thead>
                         <tr className="bg-slate-100">
-                          <th className="px-2 py-1 text-right"></th>
-                          <th className="px-2 py-1"></th>
-                          <th className="px-2 py-1"></th>
+                          <th className="px-2 py-1 text-right">قلم</th>
+                          <th className="px-2 py-1">تعداد</th>
+                          <th className="px-2 py-1">جایزه</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1427,15 +1454,17 @@ e })} />
             </dl>
             {type !== "orders" ? (
               <div className="mt-3">
-                <h4 className="mb-2 text-sm font-bold text-slate-700">   </h4>
+                <h4 className="mb-2 text-sm font-bold text-slate-700">📎 فایل‌ها و تصاویر</h4>
                 <FileList files={detailFiles} />
               </div>
             ) : null}
+
             {type === "orders" ? (
               <div className="mt-3">
                 <ShareBox text={orderText(detail)} />
               </div>
             ) : null}
+
             <div className="mt-3">
               {detail.lat && detail.lng ? (
                 <>
@@ -1460,7 +1489,7 @@ e })} />
                   </div>
                 </>
               ) : (
-                <Alert kind="info">      .</Alert>
+                <Alert kind="info">لوکیشنی برای این رکورد ثبت نشده است.</Alert>
               )}
             </div>
           </div>
@@ -1469,13 +1498,14 @@ e })} />
     </div>
   );
 }
+
 function D({ k, v, full }: { k: string; v?: string | null; full?: boolean }) {
   return (
-
     <div className={`rounded-xl bg-slate-50 px-3 py-2 ${full ? "sm:col-span-2" : ""}`}>
       <dt className="text-[11px] font-bold text-slate-500">{k}</dt>
       <dd className="whitespace-pre-wrap text-slate-800">{v || "—"}</dd>
     </div>
   );
 }
+
 export type { Form };

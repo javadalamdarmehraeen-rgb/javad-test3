@@ -1,11 +1,12 @@
 import { pngResponse, renderIcon } from "@/lib/pwa-image";
+
 export const dynamic = "force-static";
 export const revalidate = false;
-/**
 
- *  :     public/icons  
- * (       )    PNG 
- *            .
+/**
+ * پشتیبان آیکون‌ها: اگر فایل استاتیک در public/icons موجود نباشد
+ * (مثلاً هنگام انتقال به سرور جا مانده باشد)، همین مسیر آیکون PNG را
+ * در لحظه از روی لوگو می‌سازد تا هرگز خطای ۴۰۴ رخ ندهد.
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
   const { file } = await ctx.params;

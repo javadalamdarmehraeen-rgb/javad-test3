@@ -1,4 +1,5 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, SectionTitle } from "@/components/ui";
 import {
@@ -11,7 +12,9 @@ import { tehranDateTime, toPersianDigits } from "@/lib/jalali";
 import { useConfirm } from "@/components/Confirm";
 import { useLive } from "@/lib/useLive";
 import { downloadFile } from "@/lib/download";
+
 type Role = { id: number; key: string; label: string; base: string; permissions: string[]; builtin: boolean };
+
 type User = {
   id: number;
   username: string;
@@ -28,6 +31,7 @@ type User = {
   passwordPlain: string;
   lastSeenAt: string | null;
 };
+
 const blank = {
   username: "",
   password: "",
@@ -37,6 +41,9 @@ const blank = {
   requirePhone: true,
   permissions: [...REP_DEFAULT_PERMISSIONS] as string[],
 };
+
+
+
 export default function UsersPage() {
   const [rows, setRows] = useState<User[]>([]);
   const [form, setForm] = useState({ ...blank });
@@ -50,6 +57,7 @@ export default function UsersPage() {
   const [roleForm, setRoleForm] = useState({ label: "", key: "", base: "rep" });
   const [showRoles, setShowRoles] = useState(false);
   const confirm = useConfirm();
+
   const load = useCallback(async () => {
     const res = await fetch("/api/users", { cache: "no-store" });
     if (res.ok) {
@@ -57,28 +65,30 @@ export default function UsersPage() {
       setRows(
         (d.rows ?? []).map((u: User) => ({ ...u, permissions: Array.isArray(u.permissions) ? u.permissions : [] })),
       );
-    } else setMsg({ kind: "error", text: "    —   " });
+    } else setMsg({ kind: "error", text: "خطا در دریافت کاربران — دوباره وارد شوید" });
   }, []);
+
   const loadRoles = useCallback(async () => {
     const res = await fetch("/api/roles", { cache: "no-store" });
-
     if (res.ok) setRoles((await res.json()).rows ?? []);
   }, []);
+
   useEffect(() => {
     loadRoles();
   }, [loadRoles]);
+
   useLive(load, 20000);
+
   const create = async () => {
     if (!form.fullName.trim() || !form.username.trim() || !form.password.trim()) {
-      setMsg({ kind: "error", text: "       " });
+      setMsg({ kind: "error", text: "نام، نام کاربری و رمز عبور الزامی است" });
       return;
     }
     if (
       !(await confirm({
-        title: "  ",
-        message: ` «${form.fullName}»   «${roles.find((r) => r.key === form.role)?.label ?? form.role}»  
-`,
-        confirmText: "",
+        title: "ایجاد کاربر جدید",
+        message: `کاربر «${form.fullName}» با سمت «${roles.find((r) => r.key === form.role)?.label ?? form.role}» ایجاد شود؟`,
+        confirmText: "ایجاد",
       }))
     )
       return;
@@ -91,13 +101,14 @@ export default function UsersPage() {
     setBusy(false);
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      setMsg({ kind: "success", text: "    " });
+      setMsg({ kind: "success", text: "✅ کاربر جدید ایجاد شد" });
       setForm({ ...blank });
       load();
-    } else setMsg({ kind: "error", text: d.error ?? "" });
+    } else setMsg({ kind: "error", text: d.error ?? "خطا" });
   };
+
   const patch = async (body: Record<string, unknown>, silent = false) => {
-    //       
+    // بروزرسانی خوش‌بینانه برای واکنش لحظه‌ای رابط کاربری
     if (typeof body.id === "number") {
       setRows((prev) =>
         prev.map((u) => (u.id === body.id ? ({ ...u, ...(body as Partial<User>) } as User) : u)),
@@ -109,19 +120,20 @@ export default function UsersPage() {
       body: JSON.stringify(body),
     });
     if (res.ok) {
-      if (!silent) setMsg({ kind: "success", text: "  " });
+      if (!silent) setMsg({ kind: "success", text: "✅ ذخیره شد" });
       load();
     } else {
-      setMsg({ kind: "error", text: "  " });
+      setMsg({ kind: "error", text: "خطا در بروزرسانی" });
       load();
     }
   };
+
   const remove = async (id: number, name: string) => {
     if (
       !(await confirm({
-        title: " ",
-        message: ` «${name}»         .`,
-        confirmText: "",
+        title: "حذف کاربر",
+        message: `کاربر «${name}» برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.`,
+        confirmText: "حذف",
         danger: true,
       }))
     )
@@ -129,22 +141,23 @@ export default function UsersPage() {
     const res = await fetch(`/api/users?id=${id}`, { method: "DELETE" });
     if (res.ok) load();
   };
+
   const togglePerm = (u: User, key: string) => {
     const has = u.permissions.includes(key);
     patch({ id: u.id, permissions: has ? u.permissions.filter((p) => p !== key) : [...u.permissions, key] }, true);
   };
+
   const setPassword = async (u: User) => {
     const pw = (pwDraft[u.id] ?? "").trim();
     if (pw.length < 4) {
-      setMsg({ kind: "error", text: "     " });
+      setMsg({ kind: "error", text: "رمز باید حداقل ۴ کاراکتر باشد" });
       return;
     }
     if (
-
       !(await confirm({
-        title: "  ",
-        message: `  «${u.fullName}»  «${pw}»  `,
-        confirmText: " ",
+        title: "تغییر رمز عبور",
+        message: `رمز عبور «${u.fullName}» به «${pw}» تغییر کند؟`,
+        confirmText: "تغییر بده",
       }))
     )
       return;
@@ -152,39 +165,38 @@ export default function UsersPage() {
     setPwDraft({ ...pwDraft, [u.id]: "" });
     setShowPass((s) => ({ ...s, [u.id]: true }));
   };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle icon="">     </SectionTitle>
+        <SectionTitle icon="👤">کاربران، رمز عبور و سطح دسترسی</SectionTitle>
         <div className="flex gap-2">
           <Button variant={showAllPass ? "danger" : "ghost"} onClick={() => setShowAllPass((v) => !v)}>
-            {showAllPass ? "    " : "   "}
+            {showAllPass ? "🙈 پنهان کردن همه رمزها" : "👁 نمایش همه رمزها"}
           </Button>
           <Button
             variant="success"
-            onClick={async () => setMsg({ kind: "success", text: await downloadFile("/api/export?type=users", "users.xls
-") })}
+            onClick={async () => setMsg({ kind: "success", text: await downloadFile("/api/export?type=users", "users.xls") })}
           >
-              
+            ⬇️ خروجی اکسل
           </Button>
         </div>
       </div>
       {msg ? <Alert kind={msg.kind}>{msg.text}</Alert> : null}
+
       <Card>
-        <h3 className="mb-2 text-sm font-bold text-slate-700">  </h3>
+        <h3 className="mb-2 text-sm font-bold text-slate-700">ایجاد کاربر جدید</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label="   " required>
+          <Field label="نام و نام خانوادگی" required>
             <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
           </Field>
-          <Field label=" " required>
-            <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="tex
-t-left" />
+          <Field label="نام کاربری" required>
+            <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="text-left" />
           </Field>
-          <Field label=" " required>
-            <Input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="tex
-t-left" />
+          <Field label="رمز عبور" required>
+            <Input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="text-left" />
           </Field>
-          <Field label="  ">
+          <Field label="شماره همراه ورود">
             <Input
               inputMode="numeric"
               value={form.phone}
@@ -192,7 +204,7 @@ t-left" />
               placeholder="09xxxxxxxxx"
             />
           </Field>
-          <Field label="">
+          <Field label="نقش">
             <div className="flex gap-1">
               <select
                 value={form.role}
@@ -219,31 +231,31 @@ t-left" />
               <button
                 type="button"
                 onClick={() => setShowRoles((v) => !v)}
-                title=" "
+                title="مدیریت سمت‌ها"
                 className="shrink-0 rounded-xl bg-teal-50 px-3 text-sm font-bold text-teal-700 ring-1 ring-teal-200"
               >
-                
+                ➕
               </button>
-
             </div>
           </Field>
         </div>
+
         <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-600">   :</span>
+            <span className="text-xs font-bold text-slate-600">سطح دسترسی کاربر جدید:</span>
             <button
               onClick={() => setForm({ ...form, permissions: [...ALL_PERMISSION_KEYS] })}
               className="rounded-lg bg-teal-600 px-2 py-1 text-[11px] font-bold text-white"
             >
-              
+              همه
             </button>
             <button
               onClick={() => setForm({ ...form, permissions: [] })}
               className="rounded-lg bg-slate-300 px-2 py-1 text-[11px] font-bold text-slate-700"
             >
-              
+              هیچ
             </button>
-            <Badge tone="slate">{toPersianDigits(form.permissions.length)} </Badge>
+            <Badge tone="slate">{toPersianDigits(form.permissions.length)} مورد</Badge>
           </div>
           {PERMISSION_GROUPS.map((g) => (
             <div key={g.key}>
@@ -265,11 +277,10 @@ t-left" />
                         })
                       }
                       className={`rounded-lg px-2 py-1 text-[11px] font-bold ${
-                        on ? "bg-teal-100 text-teal-700 ring-1 ring-teal-300" : "bg-white text-slate-400 ring-1 ring-sla
-te-200"
+                        on ? "bg-teal-100 text-teal-700 ring-1 ring-teal-300" : "bg-white text-slate-400 ring-1 ring-slate-200"
                       }`}
                     >
-                      {on ? " " : ""}
+                      {on ? "✓ " : ""}
                       {it.label}
                     </button>
                   );
@@ -278,6 +289,7 @@ te-200"
             </div>
           ))}
         </div>
+
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-1 text-xs font-bold text-slate-600">
             <input
@@ -286,32 +298,32 @@ te-200"
               checked={form.requirePhone}
               onChange={(e) => setForm({ ...form, requirePhone: e.target.checked })}
             />
-                 
+            ورود با شماره همراه اجباری باشد
           </label>
           <div className="flex-1" />
           <Button onClick={create} disabled={busy}>
-              
+            ➕ ایجاد کاربر
           </Button>
         </div>
       </Card>
+
       {showRoles ? (
         <Card>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-700">   </h3>
+            <h3 className="text-sm font-bold text-slate-700">🏷 مدیریت سمت‌های سازمانی</h3>
             <Button variant="ghost" onClick={() => setShowRoles(false)}>
-              
+              بستن
             </Button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <Field label=" " required>
+            <Field label="عنوان سمت" required>
               <Input
                 value={roleForm.label}
                 onChange={(e) => setRoleForm({ ...roleForm, label: e.target.value })}
-
-                placeholder="  "
+                placeholder="مثلاً کارشناس فروش"
               />
             </Field>
-            <Field label="  ()">
+            <Field label="شناسه انگلیسی (اختیاری)">
               <Input
                 value={roleForm.key}
                 onChange={(e) => setRoleForm({ ...roleForm, key: e.target.value })}
@@ -319,15 +331,15 @@ te-200"
                 className="text-left"
               />
             </Field>
-            <Field label="  ( )">
+            <Field label="نقش پایه (کنترل دسترسی)">
               <select
                 value={roleForm.base}
                 onChange={(e) => setRoleForm({ ...roleForm, base: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               >
-                <option value="rep">  (   )</option>
-                <option value="supervisor">  (   )</option>
-                <option value="admin"> </option>
+                <option value="rep">هم‌سطح نماینده (ورود از تب نماینده)</option>
+                <option value="supervisor">هم‌سطح سرپرست (ورود از تب مدیر)</option>
+                <option value="admin">هم‌سطح مدیر</option>
               </select>
             </Field>
             <div className="flex items-end">
@@ -336,9 +348,9 @@ te-200"
                   if (!roleForm.label.trim()) return;
                   if (
                     !(await confirm({
-                      title: "  ",
-                      message: ` «${roleForm.label}»  `,
-                      confirmText: "",
+                      title: "افزودن سمت جدید",
+                      message: `سمت «${roleForm.label}» ایجاد شود؟`,
+                      confirmText: "ایجاد",
                     }))
                   )
                     return;
@@ -349,17 +361,18 @@ te-200"
                   });
                   const d = await res.json().catch(() => ({}));
                   if (res.ok) {
-                    setMsg({ kind: "success", text: "    " });
+                    setMsg({ kind: "success", text: "✅ سمت جدید ایجاد شد" });
                     setRoleForm({ label: "", key: "", base: "rep" });
                     loadRoles();
-                  } else setMsg({ kind: "error", text: d.error ?? "" });
+                  } else setMsg({ kind: "error", text: d.error ?? "خطا" });
                 }}
                 className="w-full"
               >
-                  
+                ➕ افزودن سمت
               </Button>
             </div>
           </div>
+
           <ul className="mt-3 space-y-1">
             {roles.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
@@ -376,43 +389,41 @@ te-200"
                   onChange={(e) => setRoles((p) => p.map((x) => (x.id === r.id ? { ...x, base: e.target.value } : x)))}
                   className="rounded-lg border border-slate-200 px-2 py-1 text-[11px]"
                 >
-                  <option value="rep">: </option>
-                  <option value="supervisor">: </option>
-                  <option value="admin">: </option>
+                  <option value="rep">پایه: نماینده</option>
+                  <option value="supervisor">پایه: سرپرست</option>
+                  <option value="admin">پایه: مدیر</option>
                 </select>
-                {r.builtin ? <Badge tone="slate"> </Badge> : null}
+                {r.builtin ? <Badge tone="slate">پایه سیستم</Badge> : null}
                 <span className="mr-auto flex gap-1">
                   <button
                     onClick={async () => {
-                      if (!(await confirm({ title: " ", message: ` «${r.label}»  `, confirmText:
- "" })))
+                      if (!(await confirm({ title: "ذخیره سمت", message: `تغییرات «${r.label}» ذخیره شود؟`, confirmText: "ذخیره" })))
                         return;
                       const res = await fetch("/api/roles", {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ id: r.id, label: r.label, base: r.base }),
                       });
-
                       setMsg(
                         res.ok
-                          ? { kind: "success", text: "  " }
-                          : { kind: "error", text: " " },
+                          ? { kind: "success", text: "✅ ذخیره شد" }
+                          : { kind: "error", text: "ذخیره ناموفق" },
                       );
                       loadRoles();
                       load();
                     }}
                     className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-bold text-emerald-700"
                   >
-                    
+                    ذخیره
                   </button>
                   {!r.builtin ? (
                     <button
                       onClick={async () => {
                         if (
                           !(await confirm({
-                            title: " ",
-                            message: ` «${r.label}»  `,
-                            confirmText: "",
+                            title: "حذف سمت",
+                            message: `سمت «${r.label}» حذف شود؟`,
+                            confirmText: "حذف",
                             danger: true,
                           }))
                         )
@@ -420,13 +431,13 @@ te-200"
                         const res = await fetch(`/api/roles?id=${r.id}`, { method: "DELETE" });
                         const d = await res.json().catch(() => ({}));
                         setMsg(
-                          res.ok ? { kind: "success", text: "  " } : { kind: "error", text: d.error ?? "" },
+                          res.ok ? { kind: "success", text: "🗑 حذف شد" } : { kind: "error", text: d.error ?? "خطا" },
                         );
                         loadRoles();
                       }}
                       className="rounded-lg bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700"
                     >
-                      
+                      حذف
                     </button>
                   ) : null}
                 </span>
@@ -435,7 +446,9 @@ te-200"
           </ul>
         </Card>
       ) : null}
-      {rows.length === 0 ? <Card>  .</Card> : null}
+
+      {rows.length === 0 ? <Card>کاربری یافت نشد.</Card> : null}
+
       {rows.map((u, i) => {
         const open = openUser === u.id;
         const visible = showAllPass || showPass[u.id];
@@ -447,16 +460,16 @@ te-200"
               <Badge tone={u.role === "admin" ? "green" : u.role === "supervisor" ? "amber" : "slate"}>
                 {roles.find((r) => r.key === u.role)?.label ?? u.role}
               </Badge>
-              {!u.active ? <Badge tone="amber"></Badge> : null}
+              {!u.active ? <Badge tone="amber">غیرفعال</Badge> : null}
               <span className="text-[11px] text-slate-400">
-                 : {u.lastSeenAt ? tehranDateTime(u.lastSeenAt) : "—"}
+                آخرین ورود: {u.lastSeenAt ? tehranDateTime(u.lastSeenAt) : "—"}
               </span>
               <div className="mr-auto flex flex-wrap gap-1">
                 <button
                   onClick={() => setOpenUser(open ? null : u.id)}
                   className="rounded-lg bg-teal-50 px-2 py-1 text-[11px] font-bold text-teal-700 ring-1 ring-teal-200"
                 >
-                     ({toPersianDigits(u.permissions.length)}) {open ? "▲" : "▼"}
+                  ⚙️ سطح دسترسی ({toPersianDigits(u.permissions.length)}) {open ? "▲" : "▼"}
                 </button>
                 <button
                   onClick={() => patch({ id: u.id, active: !u.active })}
@@ -464,49 +477,47 @@ te-200"
                     u.active ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
                   }`}
                 >
-                  {u.active ? " " : " "}
+                  {u.active ? "غیرفعال کن" : "فعال کن"}
                 </button>
                 <button
                   onClick={() => remove(u.id, u.fullName)}
                   className="rounded-lg bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700"
                 >
-                  
+                  حذف
                 </button>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
 
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-500"> </span>
+                <span className="mb-1 block text-[11px] font-bold text-slate-500">نام کاربری</span>
                 <Input
                   value={u.username}
-                  onChange={(e) => setRows((p) => p.map((x) => (x.id === u.id ? { ...x, username: e.target.value } : x))
-)}
+                  onChange={(e) => setRows((p) => p.map((x) => (x.id === u.id ? { ...x, username: e.target.value } : x)))}
                   onBlur={() => patch({ id: u.id, username: u.username }, true)}
                   className="text-left"
                 />
               </label>
+
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-500"> </span>
+                <span className="mb-1 block text-[11px] font-bold text-slate-500">رمز عبور</span>
                 <div className="relative">
                   <input
                     type={visible ? "text" : "password"}
                     readOnly
                     value={u.passwordPlain || ""}
-                    placeholder="  —   "
+                    placeholder="ثبت نشده — رمز جدید بگذارید"
                     dir="ltr"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pr-3 pl-12 text-left font-mo
-no text-sm text-slate-800"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pr-3 pl-12 text-left font-mono text-sm text-slate-800"
                     onFocus={(e) => e.currentTarget.select()}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((s) => ({ ...s, [u.id]: !s[u.id] }))}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg bg-white px-2 py-1 text-xs ring-1 rin
-g-slate-200"
-                    title={visible ? "  " : " "}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg bg-white px-2 py-1 text-xs ring-1 ring-slate-200"
+                    title={visible ? "پنهان کردن رمز" : "نمایش رمز"}
                   >
-                    {visible ? "" : ""}
+                    {visible ? "🙈" : "👁"}
                   </button>
                 </div>
                 {u.passwordPlain ? (
@@ -514,53 +525,54 @@ g-slate-200"
                     onClick={() => navigator.clipboard?.writeText(u.passwordPlain)}
                     className="mt-1 text-[10px] font-bold text-teal-700"
                   >
-                      
+                    📋 کپی رمز
                   </button>
                 ) : null}
               </label>
+
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-500">  </span>
+                <span className="mb-1 block text-[11px] font-bold text-slate-500">تغییر رمز عبور</span>
                 <div className="flex gap-1">
                   <Input
                     type={visible ? "text" : "password"}
                     value={pwDraft[u.id] ?? ""}
                     onChange={(e) => setPwDraft({ ...pwDraft, [u.id]: e.target.value })}
-                    placeholder=" "
+                    placeholder="رمز جدید"
                     className="text-left"
                   />
                   <Button variant="soft" onClick={() => setPassword(u)}>
-                    
+                    ثبت
                   </Button>
                 </div>
               </label>
+
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-500">  </span>
+                <span className="mb-1 block text-[11px] font-bold text-slate-500">شماره همراه ورود</span>
                 <Input
                   inputMode="numeric"
                   value={u.phone}
                   onChange={(e) =>
                     setRows((p) =>
-                      p.map((x) => (x.id === u.id ? { ...x, phone: e.target.value.replace(/\D/g, "").slice(0, 11) } : x)
-),
+                      p.map((x) => (x.id === u.id ? { ...x, phone: e.target.value.replace(/\D/g, "").slice(0, 11) } : x)),
                     )
                   }
                   onBlur={() => patch({ id: u.id, phone: u.phone }, true)}
                 />
               </label>
             </div>
+
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500"> :</span>
+              <span className="text-[11px] font-bold text-slate-500">کنترل سیم‌کارت:</span>
               <select
                 value={u.simMode ?? "device"}
                 onChange={(e) => patch({ id: u.id, simMode: e.target.value })}
                 className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold"
-                title="   "
+                title="سطح سخت‌گیری بررسی سیم‌کارت"
               >
-                <option value="off"> </option>
-
-                <option value="phone"> </option>
-                <option value="device">  ()</option>
-                <option value="otp">  ()</option>
+                <option value="off">بدون بررسی</option>
+                <option value="phone">تطبیق شماره</option>
+                <option value="device">قفل گوشی (توصیه‌شده)</option>
+                <option value="otp">تایید پیامکی (سخت‌گیرانه)</option>
               </select>
               <button
                 onClick={() => patch({ id: u.id, requirePhone: !u.requirePhone })}
@@ -568,24 +580,23 @@ g-slate-200"
                   u.requirePhone ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"
                 }`}
               >
-                {u.requirePhone ? "  " : "  "}
+                {u.requirePhone ? "✅ شماره اجباری" : "⛔ بدون شماره"}
               </button>
               <span className="mx-1 h-5 w-px bg-slate-200" />
-              <span className="text-[11px] font-bold text-slate-500"> :</span>
+              <span className="text-[11px] font-bold text-slate-500">گوشی متصل:</span>
               {u.deviceId ? (
                 <>
                   <span className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-bold text-emerald-700">
-                     {u.deviceInfo || ""}
+                    🔒 {u.deviceInfo || "متصل"}
                     {u.deviceBoundAt ? ` — ${tehranDateTime(u.deviceBoundAt)}` : ""}
                   </span>
                   <button
                     onClick={async () => {
                       if (
                         !(await confirm({
-                          title: " ",
-                          message: `  «${u.fullName}»              
- .`,
-                          confirmText: " ",
+                          title: "آزادسازی گوشی",
+                          message: `اتصال حساب «${u.fullName}» به گوشی فعلی آزاد شود؟ پس از آن می‌تواند از یک گوشی جدید وارد شود.`,
+                          confirmText: "آزاد کن",
                           danger: true,
                         }))
                       )
@@ -594,16 +605,16 @@ g-slate-200"
                     }}
                     className="rounded-lg bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-700"
                   >
-                     
+                    آزادسازی گوشی
                   </button>
                 </>
               ) : (
                 <span className="rounded-lg bg-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600">
-                   —      
+                  آزاد — اولین ورود، گوشی را قفل می‌کند
                 </span>
               )}
               <span className="mx-1 h-5 w-px bg-slate-200" />
-              <span className="text-[11px] font-bold text-slate-500">:</span>
+              <span className="text-[11px] font-bold text-slate-500">نقش:</span>
               <select
                 value={u.role}
                 onChange={(e) => patch({ id: u.id, role: e.target.value })}
@@ -616,24 +627,24 @@ g-slate-200"
                 ))}
               </select>
             </div>
+
             {open ? (
               <div className="fade-in mt-3 space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => patch({ id: u.id, permissions: ALL_PERMISSION_KEYS }, true)}>
-                      
+                    ✅ دسترسی کامل
                   </Button>
-                  <Button variant="soft" onClick={() => patch({ id: u.id, permissions: SUPERVISOR_DEFAULT_PERMISSIONS },
- true)}>
-                     
+                  <Button variant="soft" onClick={() => patch({ id: u.id, permissions: SUPERVISOR_DEFAULT_PERMISSIONS }, true)}>
+                    پیش‌فرض سرپرست
                   </Button>
-                  <Button variant="soft" onClick={() => patch({ id: u.id, permissions: REP_DEFAULT_PERMISSIONS }, true)}
->
-                     
+                  <Button variant="soft" onClick={() => patch({ id: u.id, permissions: REP_DEFAULT_PERMISSIONS }, true)}>
+                    پیش‌فرض نماینده
                   </Button>
                   <Button variant="danger" onClick={() => patch({ id: u.id, permissions: [] }, true)}>
-                     
+                    حذف همه
                   </Button>
                 </div>
+
                 {PERMISSION_GROUPS.map((g) => {
                   const groupKeys = g.items.map((it) => it.key);
                   const allOn = groupKeys.every((k) => u.permissions.includes(k));
@@ -641,7 +652,6 @@ g-slate-200"
                     <div key={g.key} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
                       <div className="mb-2 flex items-center justify-between">
                         <span className="text-xs font-black text-slate-700">
-
                           {g.icon} {g.label}
                         </span>
                         <button
@@ -660,7 +670,7 @@ g-slate-200"
                             allOn ? "bg-rose-100 text-rose-700" : "bg-teal-100 text-teal-700"
                           }`}
                         >
-                          {allOn ? "  " : "  "}
+                          {allOn ? "حذف این دسته" : "فعال‌سازی این دسته"}
                         </button>
                       </div>
                       <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -669,8 +679,7 @@ g-slate-200"
                           return (
                             <label
                               key={it.key}
-                              className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 
-text-xs ${
+                              className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs ${
                                 on ? "bg-teal-50 ring-1 ring-teal-200" : "bg-slate-50"
                               }`}
                             >

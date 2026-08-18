@@ -9,7 +9,6 @@ import {
   notifications,
   options,
   orders,
-
   roles,
   pharmacies,
   settings,
@@ -19,11 +18,14 @@ import {
 } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { todayJalali } from "@/lib/jalali";
+
 export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
   const user = await getSessionUser();
-  if (!user || user.role !== "admin") return Response.json({ error: " " }, { status: 401 });
+  if (!user || user.role !== "admin") return Response.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
   const withFiles = new URL(req.url).searchParams.get("files") === "1";
+
   const [
     usersRows,
     pharmaciesRows,
@@ -55,6 +57,7 @@ export async function GET(req: Request) {
     db.select().from(activityLogs),
     db.select().from(roles),
   ]);
+
   const files = withFiles
     ? await db.select().from(attachments)
     : await db
@@ -67,6 +70,7 @@ export async function GET(req: Request) {
           size: attachments.size,
         })
         .from(attachments);
+
   const payload = {
     app: "sabt-etelaat-kol",
     version: 1,
@@ -90,7 +94,6 @@ export async function GET(req: Request) {
       options: optionsRows,
       homes: homesRows,
       leaves: leavesRows,
-
       trips: tripsRows,
       tripPoints: tripPointsRows,
       messengers: messengersRows,
@@ -101,6 +104,7 @@ export async function GET(req: Request) {
       attachments: files,
     },
   };
+
   const stamp = todayJalali().replace(/\//g, "-");
   const time = new Date().toISOString().slice(11, 16).replace(":", "");
   return new Response(JSON.stringify(payload), {

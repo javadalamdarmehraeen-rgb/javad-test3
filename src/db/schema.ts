@@ -10,6 +10,7 @@ import {
   jsonb,
   index,
 } from "drizzle-orm/pg-core";
+
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: varchar("username", { length: 80 }).notNull().unique(),
@@ -23,9 +24,9 @@ export const users = pgTable("users", {
   deviceId: varchar("device_id", { length: 80 }).notNull().default(""),
   deviceInfo: varchar("device_info", { length: 200 }).notNull().default(""),
   deviceBoundAt: timestamp("device_bound_at", { withTimezone: true }),
-  /** off =   | phone =    | device =   | otp =   */
+  /** off = بدون بررسی | phone = فقط تطبیق شماره | device = قفل گوشی | otp = تایید پیامکی */
   simMode: varchar("sim_mode", { length: 12 }).notNull().default("device"),
-  /**        (ICCID/IMSI   carrier+mcc/mnc) */
+  /** اثر انگشت سیم‌کارت گزارش‌شده توسط اپ موبایل (ICCID/IMSI هش‌شده یا carrier+mcc/mnc) */
   simFingerprint: varchar("sim_fingerprint", { length: 128 }).notNull().default(""),
   simCarrier: varchar("sim_carrier", { length: 80 }).notNull().default(""),
   simVerifiedAt: timestamp("sim_verified_at", { withTimezone: true }),
@@ -36,6 +37,7 @@ export const users = pgTable("users", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const pharmacies = pgTable(
   "pharmacies",
   {
@@ -53,7 +55,6 @@ export const pharmacies = pgTable(
     address: text("address").notNull().default(""),
     isPercent: boolean("is_percent").notNull().default(false),
     percentValue: text("percent_value").notNull().default(""),
-
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
     accuracy: doublePrecision("accuracy"),
@@ -63,6 +64,7 @@ export const pharmacies = pgTable(
   },
   (t) => [index("pharmacies_user_idx").on(t.userId)],
 );
+
 export const doctors = pgTable(
   "doctors",
   {
@@ -91,6 +93,7 @@ export const doctors = pgTable(
   },
   (t) => [index("doctors_user_idx").on(t.userId)],
 );
+
 export const orders = pgTable(
   "orders",
   {
@@ -116,33 +119,35 @@ export const orders = pgTable(
   },
   (t) => [index("orders_user_idx").on(t.userId)],
 );
+
 // dropdown lists: specialty | distributor | visitor | province | city | region
 export const options = pgTable("options", {
   id: serial("id").primaryKey(),
   category: varchar("category", { length: 40 }).notNull(),
   value: varchar("value", { length: 200 }).notNull(),
-  /**  :  ←   ←  */
+  /** والد سلسله‌مراتبی: شهر ← استان، منطقه ← شهر */
   parent: varchar("parent", { length: 200 }).notNull().default(""),
   createdBy: varchar("created_by", { length: 160 }).notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const homes = pgTable("homes", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   repName: varchar("rep_name", { length: 160 }).notNull(),
-  title: varchar("title", { length: 160 }).notNull().default(""),
+  title: varchar("title", { length: 160 }).notNull().default("منزل"),
   address: text("address").notNull().default(""),
   lat: doublePrecision("lat").notNull(),
   lng: doublePrecision("lng").notNull(),
   accuracy: doublePrecision("accuracy"),
-
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const leaves = pgTable("leaves", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   repName: varchar("rep_name", { length: 160 }).notNull(),
-  kind: varchar("kind", { length: 30 }).notNull().default(""),
+  kind: varchar("kind", { length: 30 }).notNull().default("روزانه"),
   fromDate: varchar("from_date", { length: 12 }).notNull(),
   toDate: varchar("to_date", { length: 12 }).notNull(),
   days: integer("days").notNull().default(1),
@@ -158,6 +163,7 @@ export const leaves = pgTable("leaves", {
   managerName: varchar("manager_name", { length: 160 }).notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const liveLocations = pgTable("live_locations", {
   userId: integer("user_id").primaryKey(),
   repName: varchar("rep_name", { length: 160 }).notNull().default(""),
@@ -173,19 +179,21 @@ export const liveLocations = pgTable("live_locations", {
   recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const trips = pgTable("trips", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   repName: varchar("rep_name", { length: 160 }).notNull(),
   dateShamsi: varchar("date_shamsi", { length: 12 }).notNull(),
   status: varchar("status", { length: 20 }).notNull().default("active"),
-  /**      */
+  /** مسافت طی‌شده بر حسب متر */
   distanceM: doublePrecision("distance_m").notNull().default(0),
-  /**       */
+  /** مجموع مدت توقف‌ها بر حسب ثانیه */
   stopSeconds: integer("stop_seconds").notNull().default(0),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp("ended_at", { withTimezone: true }),
 });
+
 export const tripPoints = pgTable(
   "trip_points",
   {
@@ -197,7 +205,7 @@ export const tripPoints = pgTable(
     kind: varchar("kind", { length: 20 }).notNull().default("move"),
     note: varchar("note", { length: 200 }).notNull().default(""),
     speed: doublePrecision("speed"),
-    /**      () */
+    /** مدت توقف در این نقطه (ثانیه) */
     stopSeconds: integer("stop_seconds").notNull().default(0),
     gpsOn: boolean("gps_on").notNull().default(true),
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
@@ -205,6 +213,7 @@ export const tripPoints = pgTable(
   },
   (t) => [index("trip_points_trip_idx").on(t.tripId)],
 );
+
 export const messengers = pgTable("messengers", {
   id: serial("id").primaryKey(),
   /** telegram | bale | eitaa | whatsapp */
@@ -212,23 +221,23 @@ export const messengers = pgTable("messengers", {
   label: varchar("label", { length: 160 }).notNull().default(""),
   /** phone | group | channel */
   targetType: varchar("target_type", { length: 20 }).notNull().default("phone"),
-  /** chat_id     / */
+  /** chat_id، شماره تلفن یا آیدی گروه/کانال */
   target: text("target").notNull().default(""),
-  /**     API   */
+  /** توکن ربات یا کلید API سرویس واسط */
   token: text("token").notNull().default(""),
-
-  /**   : whatsiplus | cloudapi | ultramsg | custom */
+  /** ارائه‌دهنده واسط واتساپ: whatsiplus | cloudapi | ultramsg | custom */
   provider: varchar("provider", { length: 30 }).notNull().default(""),
-  /**      () */
+  /** آدرس سفارشی برای سرویس‌های واسط (اختیاری) */
   apiUrl: text("api_url").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
-  /**        */
+  /** آخرین وضعیت ارسال برای نمایش در پنل */
   lastStatus: text("last_status").notNull().default(""),
   lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
   lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const messageLogs = pgTable("message_logs", {
   id: serial("id").primaryKey(),
   orderId: integer("order_id"),
@@ -238,6 +247,7 @@ export const messageLogs = pgTable("message_logs", {
   detail: text("detail").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const activityLogs = pgTable("activity_logs", {
   id: serial("id").primaryKey(),
   userId: integer("user_id"),
@@ -246,11 +256,12 @@ export const activityLogs = pgTable("activity_logs", {
   detail: text("detail").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const notifications = pgTable(
   "notifications",
   {
     id: serial("id").primaryKey(),
-    toUserId: integer("to_user_id"), // null =  
+    toUserId: integer("to_user_id"), // null = همه مدیران
     toRole: varchar("to_role", { length: 20 }).notNull().default(""),
     fromName: varchar("from_name", { length: 160 }).notNull().default(""),
     kind: varchar("kind", { length: 40 }).notNull().default("info"),
@@ -262,11 +273,13 @@ export const notifications = pgTable(
   },
   (t) => [index("notif_user_idx").on(t.toUserId)],
 );
+
 export const settings = pgTable("settings", {
   key: varchar("key", { length: 80 }).primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
 export const attachments = pgTable(
   "attachments",
   {
@@ -283,7 +296,8 @@ export const attachments = pgTable(
   },
   (t) => [index("attach_owner_idx").on(t.ownerType, t.ownerId)],
 );
-/**       (      ...) */
+
+/** سمت‌های سازمانی قابل تعریف توسط مدیر (نماینده علمی، کارشناس فروش، سرپرست و ...) */
 export const roles = pgTable("roles", {
   id: serial("id").primaryKey(),
   key: varchar("key", { length: 40 }).notNull().unique(),
@@ -293,9 +307,9 @@ export const roles = pgTable("roles", {
   builtin: boolean("builtin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
-/**     */
-export const otpCodes = pgTable(
 
+/** کدهای یکبارمصرف تایید سیم‌کارت */
+export const otpCodes = pgTable(
   "otp_codes",
   {
     id: serial("id").primaryKey(),
@@ -311,7 +325,8 @@ export const otpCodes = pgTable(
   },
   (t) => [index("otp_user_idx").on(t.userId)],
 );
-/** nonce     Replay Attack     */
+
+/** nonceهای یکبارمصرف برای جلوگیری از Replay Attack در ورود اپ موبایل */
 export const mobileNonces = pgTable(
   "mobile_nonces",
   {
@@ -324,9 +339,10 @@ export const mobileNonces = pgTable(
   },
   (t) => [index("nonce_idx").on(t.nonce)],
 );
+
 /**
- *          ( )
- *          .
+ * تارگت فروش هر نماینده به تفکیک کالا و دوره (ماه شمسی)
+ * قیمت‌ها برای محاسبه ارزش ریالی تارگت و فروش استفاده می‌شوند.
  */
 export const targets = pgTable(
   "targets",
@@ -334,31 +350,32 @@ export const targets = pgTable(
     id: serial("id").primaryKey(),
     userId: integer("user_id").notNull(),
     repName: varchar("rep_name", { length: 160 }).notNull().default(""),
-    /**    1405/06 —     */
+    /** دوره به صورت 1405/06 — خالی یعنی تارگت دائمی */
     period: varchar("period", { length: 7 }).notNull().default(""),
     productKey: varchar("product_key", { length: 60 }).notNull(),
     productLabel: varchar("product_label", { length: 160 }).notNull().default(""),
-    /**   */
+    /** تعداد هدف */
     quantity: integer("quantity").notNull().default(0),
-    /**   () */
+    /** قیمت پخش (ریال) */
     priceDistributor: doublePrecision("price_distributor").notNull().default(0),
-    /**   () */
+    /** قیمت داروخانه (ریال) */
     pricePharmacy: doublePrecision("price_pharmacy").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("targets_user_idx").on(t.userId, t.period)],
 );
-/**       (Render  NdcoHub) */
+
+/** وضعیت همگام‌سازی با هر سرور همتا (Render ↔ NdcoHub) */
 export const syncState = pgTable("sync_state", {
   id: serial("id").primaryKey(),
-  /**     */
+  /** شناسه یکتای سرور همتا */
   peer: varchar("peer", { length: 80 }).notNull().unique(),
   peerUrl: text("peer_url").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
-  /**          */
+  /** آخرین زمان تغییری که از این همتا دریافت شده */
   pullCursor: timestamp("pull_cursor", { withTimezone: true }),
-  /**          */
+  /** آخرین زمان تغییری که برای این همتا ارسال شده */
   pushCursor: timestamp("push_cursor", { withTimezone: true }),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   lastStatus: text("last_status").notNull().default(""),
@@ -368,7 +385,8 @@ export const syncState = pgTable("sync_state", {
   conflicts: integer("conflicts").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
-/**       */
+
+/** گزارش هر اجرای همگام‌سازی برای عیب‌یابی */
 export const syncLogs = pgTable("sync_logs", {
   id: serial("id").primaryKey(),
   peer: varchar("peer", { length: 80 }).notNull().default(""),
@@ -377,7 +395,6 @@ export const syncLogs = pgTable("sync_logs", {
   applied: integer("applied").notNull().default(0),
   skipped: integer("skipped").notNull().default(0),
   ok: boolean("ok").notNull().default(true),
-
   detail: text("detail").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

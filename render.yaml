@@ -5,8 +5,8 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    #   :    Render  npm start     
-    # "Could not find a production build in the '.next' directory" .
+    # 👇 مهم‌ترین بخش: بدون این خط، Render فقط npm start را اجرا می‌کند و خطای
+    # "Could not find a production build in the '.next' directory" می‌دهد.
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
@@ -18,8 +18,8 @@ services:
         value: production
       - key: NPM_CONFIG_PRODUCTION
         value: "false"
-      #  DATABASE_URL    Neon    (   Render)  
-      # : postgresql://user:pass@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+      # مقدار DATABASE_URL را از داشبورد Neon کپی و اینجا (یا در داشبورد Render) ثبت کنید
+      # نمونه: postgresql://user:pass@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
       - key: DATABASE_URL
         sync: false
       - key: APP_SECRET
@@ -28,7 +28,7 @@ services:
         sync: false
       - key: ADMIN_PHONE
         sync: false
-      # ----    ----
+      # ---- همگام‌سازی دو سروره ----
       - key: NODE_NAME
         value: render
       - key: SYNC_SECRET

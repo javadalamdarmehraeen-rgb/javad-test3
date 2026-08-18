@@ -1,7 +1,11 @@
 "use client";
+
 import { toPersianDigits } from "@/lib/jalali";
+
 export type Series = { label: string; value: number; color?: string };
+
 const PALETTE = ["#0d9488", "#0ea5e9", "#6366f1", "#f59e0b", "#e11d48", "#8b5cf6", "#10b981", "#f97316"];
+
 export function BarChart({ data, height = 180, unit = "" }: { data: Series[]; height?: number; unit?: string }) {
   if (data.length === 0) return <Empty />;
   const max = Math.max(...data.map((d) => d.value), 1);
@@ -28,7 +32,8 @@ export function BarChart({ data, height = 180, unit = "" }: { data: Series[]; he
     </div>
   );
 }
-/**    (   ) */
+
+/** نمودار خطی مقایسه‌ای (مثلاً سال به سال) */
 export function LineChart({
   labels,
   series,
@@ -45,6 +50,7 @@ export function LineChart({
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const x = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / Math.max(1, labels.length - 1);
   const y = (v: number) => H - pad.b - (v / max) * (H - pad.t - pad.b);
+
   return (
     <div className="scroll-x">
       <svg width={W} height={H} className="min-w-full">
@@ -77,7 +83,6 @@ export function LineChart({
         ))}
       </svg>
       <div className="mt-1 flex flex-wrap gap-2">
-
         {series.map((s, i) => (
           <span key={s.name} className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
             <span
@@ -91,6 +96,7 @@ export function LineChart({
     </div>
   );
 }
+
 export function DonutChart({ data, size = 150 }: { data: Series[]; size?: number }) {
   const total = data.reduce((a, d) => a + d.value, 0);
   if (total === 0) return <Empty />;
@@ -140,6 +146,7 @@ export function DonutChart({ data, size = 150 }: { data: Series[]; size?: number
     </div>
   );
 }
+
 function Empty() {
-  return <p className="py-8 text-center text-xs text-slate-400">    </p>;
+  return <p className="py-8 text-center text-xs text-slate-400">داده‌ای برای نمایش وجود ندارد</p>;
 }

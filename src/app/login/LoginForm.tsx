@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, Input } from "@/components/ui";
@@ -16,6 +17,7 @@ import {
   watchSim,
   type SimStatus,
 } from "@/lib/device";
+
 export default function LoginForm() {
   const router = useRouter();
   const [mode, setMode] = useState<"rep" | "admin">("rep");
@@ -41,6 +43,7 @@ export default function LoginForm() {
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpLeft, setOtpLeft] = useState(0);
   const [info, setInfo] = useState("");
+
   useEffect(() => {
     patchFetch();
     const saved = localStorage.getItem("sek_phone");
@@ -50,17 +53,18 @@ export default function LoginForm() {
       setSimWarn(s.ok ? "" : s.detail);
       setNetType(
         s.type === "cellular"
-          ? "  (Cellular)"
+          ? "اینترنت سیم‌کارت (Cellular)"
           : s.type === "wifi"
-            ? ""
+            ? "وای‌فای"
             : s.online
-              ? ""
-              : "",
+              ? "متصل"
+              : "قطع",
       );
     });
     return stop;
   }, []);
-  //    
+
+  // بررسی لحظه‌ای مغایرت سیم‌کارت
   useEffect(() => {
     if (mode !== "rep" || !needPhone) {
       setSimMismatch("");
@@ -70,27 +74,26 @@ export default function LoginForm() {
     if (entered.length < 11) {
       setSimMismatch("");
       return;
-
     }
-    // )          
+    // ۱) مغایرت با شماره‌ای که مدیر برای این کاربر ثبت کرده
     if (regMask && maskPhone(entered) !== regMask) {
       setSimMismatch(
-        `  :        «${regMask}»    «${maskPhone(entered)}» 
- .       .`,
+        `⛔ مغایرت سیم‌کارت: شماره ثبت‌شده توسط مدیر برای این کاربر «${regMask}» است، اما شما «${maskPhone(entered)}» وارد کرده‌اید. ورود فقط با سیم‌کارت ثبت‌شده مجاز است.`,
       );
       return;
     }
-    // )          
+    // ۲) مغایرت با سیم‌کارتی که قبلاً روی همین گوشی تایید شده
     const deviceSim = getDeviceSim();
     if (deviceSim && entered !== deviceSim) {
       setSimMismatch(
-        `     «${maskPhone(deviceSim)}»    .      .`,
+        `⛔ روی این گوشی سیم‌کارت «${maskPhone(deviceSim)}» فعال و تاییدشده است. ورود با شماره دیگر مجاز نیست.`,
       );
       return;
     }
     setSimMismatch("");
   }, [phone, mode, needPhone, regMask]);
-  //              
+
+  // با تایپ نام کاربری، تب صحیح و نیاز به شماره همراه تشخیص داده می‌شود
   useEffect(() => {
     const u = username.trim();
     if (u.length < 2) {
@@ -119,13 +122,14 @@ export default function LoginForm() {
       if (d.kind !== mode) {
         setHint(
           d.kind === "admin"
-            ? "  /  —   « »   ."
-            : "     —   «  »   .",
+            ? "این حساب مدیر/سرپرست است — لطفاً تب «ورود مدیر» را انتخاب کنید."
+            : "این حساب نماینده علمی است — لطفاً تب «ورود نماینده علمی» را انتخاب کنید.",
         );
       } else setHint("");
     }, 400);
     return () => clearTimeout(t);
   }, [username, mode]);
+
   const requestOtp = async () => {
     setOtpBusy(true);
     const res = await fetch("/api/auth/otp", {
@@ -135,7 +139,7 @@ export default function LoginForm() {
     }).catch(() => null);
     setOtpBusy(false);
     const d = await res?.json().catch(() => ({}));
-    setOtpMsg(d?.message ?? d?.error ?? "   ");
+    setOtpMsg(d?.message ?? d?.error ?? "ارسال کد انجام نشد");
     if (d?.ok) {
       setOtpLeft(180);
       const iv = setInterval(() => {
@@ -149,11 +153,11 @@ export default function LoginForm() {
       }, 1000);
     }
   };
+
   const verifyOtp = async () => {
     if (otpCode.trim().length < 4) {
-      setOtpMsg("     ");
+      setOtpMsg("کد تایید را کامل وارد کنید");
       return;
-
     }
     setOtpBusy(true);
     const res = await fetch("/api/auth/otp", {
@@ -172,7 +176,7 @@ export default function LoginForm() {
     setOtpBusy(false);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setOtpMsg(d.error ?? "  ");
+      setOtpMsg(d.error ?? "کد نامعتبر است");
       return;
     }
     if (d.token) setTabToken(d.token, true);
@@ -183,11 +187,12 @@ export default function LoginForm() {
     }
     router.replace(d.user?.role === "rep" ? "/panel" : "/admin");
   };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (mode === "rep" && needPhone && !simOk) {
-      setError(simWarn || "       .");
+      setError(simWarn || "⚠️ سیم‌کارت فعالی روی این گوشی شناسایی نشد.");
       return;
     }
     if (mode === "rep" && needPhone && simMismatch) {
@@ -195,17 +200,17 @@ export default function LoginForm() {
       return;
     }
     if (needPhone && !/^0\d{10}$/.test(phone.replace(/\D/g, ""))) {
-      setError("            (: )");
+      setError("⚠️ شماره همراه فعال روی این گوشی را ۱۱ رقمی وارد کنید (نمونه: ۰۹۱۲۳۴۵۶۷۸۹)");
       return;
     }
-    //  :          
+    // ورود آفلاین: اگر اینترنت نیست ولی قبلاً با همین کاربر وارد شده‌اید
     if (!navigator.onLine) {
       const cached = getCachedUser();
       if (cached && cached.username === username.trim().toLowerCase()) {
         router.replace(cached.role === "rep" ? "/panel" : "/admin");
         return;
       }
-      setError("   .          .");
+      setError("📴 اینترنت قطع است. برای اولین ورود روی این دستگاه، اتصال اینترنت لازم است.");
       return;
     }
     setBusy(true);
@@ -236,38 +241,37 @@ export default function LoginForm() {
         requestOtp();
         return;
       }
-      setError(data.error ?? "  ");
+      setError(data.error ?? "خطا در ورود");
       if (data.simError) setSimMismatch(data.error ?? "");
-
       return;
     }
     if (data.token) setTabToken(data.token, true);
     if (data.user) cacheUser(data.user);
     if (phone) {
       localStorage.setItem("sek_phone", phone);
-      //         
+      // این شماره به‌عنوان سیم‌کارت تاییدشده همین دستگاه ثبت می‌شود
       if (data.user?.role === "rep") setDeviceSim(normalizePhone(phone));
     }
     router.replace(data.user?.role === "rep" ? "/panel" : "/admin");
   };
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-teal-700 via-teal-600 to-slate-
-100 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-teal-700 via-teal-600 to-slate-100 p-4">
       <div className="w-full max-w-md">
         {otpStep ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
             <div className="fade-in w-full max-w-sm rounded-2xl bg-white p-4">
-              <h3 className="mb-1 text-sm font-black text-slate-800">  </h3>
+              <h3 className="mb-1 text-sm font-black text-slate-800">🔐 تایید سیم‌کارت</h3>
               <p className="mb-3 text-[11px] leading-6 text-slate-600">
-                        <b>   </b>     
-                .            .
+                برای اطمینان از اینکه سیم‌کارت ثبت‌شده توسط مدیر <b>واقعاً داخل همین گوشی</b> است، کد پیامک‌شده را وارد
+                کنید. اگر پیامک را دریافت نکردید، یعنی سیم‌کارت در این گوشی فعال نیست.
               </p>
               {otpMsg ? (
                 <div className="mb-2">
-                  <Alert kind={otpMsg.includes(" ") ? "success" : "info"}>{otpMsg}</Alert>
+                  <Alert kind={otpMsg.includes("ارسال شد") ? "success" : "info"}>{otpMsg}</Alert>
                 </div>
               ) : null}
-              <Field label=" " required>
+              <Field label="کد تایید" required>
                 <Input
                   inputMode="numeric"
                   value={otpCode}
@@ -279,10 +283,10 @@ export default function LoginForm() {
               </Field>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button onClick={verifyOtp} disabled={otpBusy}>
-                  {otpBusy ? "..." : "   "}
+                  {otpBusy ? "..." : "✅ تایید و ورود"}
                 </Button>
                 <Button variant="soft" onClick={requestOtp} disabled={otpBusy || otpLeft > 0}>
-                  {otpLeft > 0 ? `  (${toPersianDigits(otpLeft)})` : "   "}
+                  {otpLeft > 0 ? `ارسال مجدد (${toPersianDigits(otpLeft)})` : "🔄 ارسال مجدد کد"}
                 </Button>
                 <Button
                   variant="ghost"
@@ -292,12 +296,13 @@ export default function LoginForm() {
                     setOtpMsg("");
                   }}
                 >
-                  
+                  بازگشت
                 </Button>
               </div>
             </div>
           </div>
         ) : null}
+
         {forgot ? (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
@@ -307,10 +312,10 @@ export default function LoginForm() {
               className="fade-in w-full max-w-sm rounded-2xl bg-white p-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="mb-2 text-sm font-black text-slate-800">   </h3>
+              <h3 className="mb-2 text-sm font-black text-slate-800">🔑 بازیابی رمز عبور</h3>
               <p className="mb-3 text-[11px] text-slate-500">
-                        .           
-                  .
+                نام کاربری و شماره همراه خود را وارد کنید. درخواست برای مدیر سیستم ارسال می‌شود و رمز جدید به شما
+                اعلام خواهد شد.
               </p>
               {info ? (
                 <div className="mb-2">
@@ -318,11 +323,10 @@ export default function LoginForm() {
                 </div>
               ) : null}
               <div className="space-y-2">
-                <Field label=" " required>
+                <Field label="نام کاربری" required>
                   <Input value={username} onChange={(e) => setUsername(e.target.value)} className="text-left" />
                 </Field>
-                <Field label=" ">
-
+                <Field label="شماره همراه">
                   <Input
                     inputMode="numeric"
                     value={phone}
@@ -339,46 +343,44 @@ export default function LoginForm() {
                       body: JSON.stringify({ username, phone }),
                     });
                     const d = await res.json().catch(() => ({}));
-                    setInfo(d.message ?? d.error ?? " ");
+                    setInfo(d.message ?? d.error ?? "ارسال شد");
                   }}
                 >
-                   
+                  ارسال درخواست
                 </Button>
                 <Button variant="ghost" onClick={() => setForgot(false)}>
-                  
+                  بستن
                 </Button>
               </div>
             </div>
           </div>
         ) : null}
+
         <div className="mb-5 text-center text-white">
           <div className="relative mx-auto mb-3 size-24">
             <div className="absolute inset-1 rounded-[1.75rem] bg-white/20 blur-lg" />
-            <div className="relative flex size-24 items-center justify-center overflow-hidden rounded-[1.75rem] bg-white
- shadow-2xl ring-1 ring-white/70">
-              {/*     */}
+            <div className="relative flex size-24 items-center justify-center overflow-hidden rounded-[1.75rem] bg-white shadow-2xl ring-1 ring-white/70">
+              {/* لوگوی اصلی کپسول برنامه */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/icons/icon-192.png"
-                alt="    "
+                alt="لوگوی کپسول ثبت اطلاعات کل"
                 width={84}
                 height={84}
                 className="size-[84px] object-contain"
               />
             </div>
-            <span className="absolute -bottom-1 -left-1 flex size-7 items-center justify-center rounded-full bg-emerald-
-400 text-xs shadow-lg ring-2 ring-teal-700">
-              
+            <span className="absolute -bottom-1 -left-1 flex size-7 items-center justify-center rounded-full bg-emerald-400 text-xs shadow-lg ring-2 ring-teal-700">
+              ✓
             </span>
           </div>
-          <h1 className="text-2xl font-black drop-shadow-sm">  </h1>
-          <p className="mt-1 text-xs font-medium text-teal-50/90">   </p>
-          <div className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] text
--teal-50 ring-1 ring-white/20">
-            <span></span><span className="opacity-50">•</span><span></span><span className="opacity-50">•</span
-><span></span><span className="opacity-50">•</span><span></span>
+          <h1 className="text-2xl font-black drop-shadow-sm">ثبت اطلاعات کل</h1>
+          <p className="mt-1 text-xs font-medium text-teal-50/90">سامانه هوشمند نمایندگان علمی</p>
+          <div className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] text-teal-50 ring-1 ring-white/20">
+            <span>وب</span><span className="opacity-50">•</span><span>اندروید</span><span className="opacity-50">•</span><span>ویندوز</span><span className="opacity-50">•</span><span>آفلاین</span>
           </div>
         </div>
+
         <form onSubmit={submit} className="space-y-3 rounded-3xl bg-white p-5 shadow-xl ring-1 ring-slate-200">
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
             <button
@@ -391,7 +393,7 @@ export default function LoginForm() {
               }}
               className={`flex-1 rounded-lg py-2 ${mode === "rep" ? "bg-teal-600 text-white" : "text-slate-600"}`}
             >
-                 
+              👨‍⚕️ ورود نماینده علمی
             </button>
             <button
               type="button"
@@ -403,7 +405,7 @@ export default function LoginForm() {
               }}
               className={`flex-1 rounded-lg py-2 ${mode === "admin" ? "bg-slate-800 text-white" : "text-slate-600"}`}
             >
-                 / 
+              🔐 ورود مدیر / سرپرست
             </button>
           </div>
 
@@ -411,15 +413,17 @@ export default function LoginForm() {
           {mode === "rep" && simMismatch ? <Alert kind="error">{simMismatch}</Alert> : null}
           {hint ? <Alert kind="info">{hint}</Alert> : null}
           {error ? <Alert kind="error">{error}</Alert> : null}
-          <Field label=" " required>
+
+          <Field label="نام کاربری" required>
             <Input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={mode === "admin" ? "  " : "  "}
+              placeholder={mode === "admin" ? "نام کاربری مدیر" : "نام کاربری نماینده"}
               autoComplete="off"
             />
           </Field>
-          <Field label=" " required>
+
+          <Field label="رمز عبور" required>
             <div className="relative">
               <Input
                 type={showPass ? "text" : "password"}
@@ -433,12 +437,13 @@ export default function LoginForm() {
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg bg-slate-100 px-2 py-1 text-xs"
-                title={showPass ? "  " : " "}
+                title={showPass ? "پنهان کردن رمز" : "نمایش رمز"}
               >
-                {showPass ? "" : ""}
+                {showPass ? "🙈" : "👁"}
               </button>
             </div>
           </Field>
+
           {mode === "rep" && needPhone ? (
             <div
               className={`rounded-xl px-3 py-2 text-[11px] font-bold ring-1 ${
@@ -450,21 +455,21 @@ export default function LoginForm() {
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span>{simMismatch ? "" : simOk ? "" : ""}    </span>
-                {netType ? <span className="rounded bg-white/70 px-2 py-0.5">: {netType}</span> : null}
-                {regMask ? <span className="rounded bg-white/70 px-2 py-0.5"> : {regMask}</span> : null}
-                {deviceBound ? <span className="rounded bg-white/70 px-2 py-0.5">    </span> : null}
+                <span>{simMismatch ? "⛔" : simOk ? "✅" : "⚠️"} وضعیت سیم‌کارت این دستگاه</span>
+                {netType ? <span className="rounded bg-white/70 px-2 py-0.5">شبکه: {netType}</span> : null}
+                {regMask ? <span className="rounded bg-white/70 px-2 py-0.5">شماره مجاز: {regMask}</span> : null}
+                {deviceBound ? <span className="rounded bg-white/70 px-2 py-0.5">🔒 متصل به یک گوشی</span> : null}
               </div>
               {!simMismatch && simOk ? (
                 <div className="mt-1 font-normal">
-                            .
+                  ورود فقط با گوشی حاوی سیم‌کارت ثبت‌شده توسط مدیر امکان‌پذیر است.
                 </div>
               ) : null}
             </div>
           ) : null}
+
           {needPhone ? (
-            <Field label="     " required hint="        
-">
+            <Field label="شماره همراه فعال روی این گوشی" required hint="در صورت غیرفعال بودن توسط مدیر، نمایش داده نمی‌شود">
               <Input
                 inputMode="numeric"
                 value={phone}
@@ -473,8 +478,9 @@ export default function LoginForm() {
               />
             </Field>
           ) : (
-            <Alert kind="info">         .</Alert>
+            <Alert kind="info">برای این کاربر ورود بدون شماره همراه فعال شده است.</Alert>
           )}
+
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -484,10 +490,10 @@ export default function LoginForm() {
               }}
               className="text-[11px] font-bold text-teal-700 underline"
             >
-                   
+              🔑 رمز عبور را فراموش کرده‌ام
             </button>
-
           </div>
+
           <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
             <input
               type="checkbox"
@@ -495,18 +501,21 @@ export default function LoginForm() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-                (           )
+            مرا به خاطر بسپار (در غیر این صورت هر تب جدید نیاز به ورود مجدد دارد)
           </label>
+
           <Button type="submit" disabled={busy || (mode === "rep" && needPhone && !!simMismatch)} className="w-full">
-            {busy ? "  ..." : mode === "admin" ? "    " : "    "}
+            {busy ? "در حال ورود..." : mode === "admin" ? "🔐 ورود به داشبورد مدیر" : "🚀 ورود به پنل نماینده"}
           </Button>
+
           <div className="pt-1 text-center">
             <a href="/diagnostics" className="text-[11px] font-bold text-teal-700 underline">
-                     
+              🩺 مشکل در ورود یا اینترنت؟ عیب‌یابی کنید
             </a>
           </div>
+
           <p className="pt-1 text-center text-[11px] leading-5 text-slate-400">
-            : admin / admin1234 — : sarparast / sar1234 — : rep1 / rep1234
+            مدیر: admin / admin1234 — سرپرست: sarparast / sar1234 — نماینده: rep1 / rep1234
           </p>
         </form>
       </div>
